@@ -1,0 +1,74 @@
+import Link from "next/link";
+import { PageHeader, StatusBadge } from "@/components/ui";
+import { getAlerts, STATUS_META, type StockStatus } from "@/lib/inventory";
+import { date, money, num } from "@/lib/format";
+
+export default async function Alerts() {
+  const alerts = await getAlerts();
+  const counts = alerts.reduce((a, p) => ({ ...a, [p.status]: (a[p.status] ?? 0) + 1 }), {} as Record<StockStatus, number>);
+  const orderValue = alerts.reduce((a, p) => a + p.suggestedOrderQty * p.costPrice, 0);
+
+  return (
+    <>
+      <PageHeader
+        title="Re-order alerts"
+        subtitle="Products to purchase before they run out – calculated from the last 30 days of sales and each supplier's delivery time"
+      />
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {(["out", "reorder", "soon"] as StockStatus[]).map((s) => (
+          <div key={s} className="card p-4">
+            <StatusBadge status={s} />
+            <div className="tabular mt-2 text-2xl font-semibold">{counts[s] ?? 0}</div>
+            <div className="text-xs text-ink-2">{STATUS_META[s].help}</div>
+          </div>
+        ))}
+        <div className="card p-4">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-2">Suggested purchase</div>
+          <div className="tabular mt-2 text-2xl font-semibold">{money(orderValue)}</div>
+          <div className="text-xs text-ink-2">at current cost prices</div>
+        </div>
+      </div>
+
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[900px]">
+          <thead className="border-b border-black/5 bg-slate-50">
+            <tr>
+              <th className="th">Product</th>
+              <th className="th text-right">In stock</th>
+              <th className="th text-right">Min. level</th>
+              <th className="th text-right">Sells / day</th>
+              <th className="th">Runs out</th>
+              <th className="th">Order by</th>
+              <th className="th text-right">Suggested qty</th>
+              <th className="th">Status</th>
+              <th className="th" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-black/5">
+            {alerts.map((p) => (
+              <tr key={p.id} className="hover:bg-slate-50">
+                <td className="td">
+                  <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
+                  <div className="text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName} · delivery {p.leadTimeDays}d</div>
+                </td>
+                <td className="td tabular text-right font-semibold">{num(p.stock)} <span className="text-xs font-normal text-ink-2">{p.unit}</span></td>
+                <td className="td tabular text-right">{num(p.reorderLevel)}</td>
+                <td className="td tabular text-right">{p.avgDailySales.toFixed(1)}</td>
+                <td className="td text-sm">{p.stock === 0 ? <b className="text-[#b42324]">Already out</b> : p.stockoutDate ? `${date(p.stockoutDate)} (~${Math.max(1, Math.round(p.daysLeft!))}d)` : "—"}</td>
+                <td className="td text-sm">{p.orderByDate ? (p.orderByDate.getTime() - Date.now() < 86400000 ? <b>Today</b> : date(p.orderByDate)) : <b>Today</b>}</td>
+                <td className="td tabular text-right font-semibold">{num(p.suggestedOrderQty)}</td>
+                <td className="td"><StatusBadge status={p.status} /></td>
+                <td className="td"><Link href={`/stock?product=${p.id}`} className="btn-ghost px-2.5 py-1 text-xs">Receive</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!alerts.length && <p className="p-10 text-center text-sm text-ink-2">🎉 Everything is well stocked.</p>}
+      </div>
+      <p className="mt-3 text-xs text-ink-2">
+        How it works: <b>Order now</b> = stock is at/below the minimum level or will run out before the supplier can deliver.
+        <b> Order soon</b> = stock will run out within delivery time + 7 days. Suggested qty covers delivery time + 30 days of sales plus the minimum level.
+      </p>
+    </>
+  );
+}
