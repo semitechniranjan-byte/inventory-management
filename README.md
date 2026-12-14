@@ -66,15 +66,12 @@ No credit card is needed for either. Neon's free database sleeps when idle and w
    - **Pooled connection** (host contains `-pooler`) → this is `DATABASE_URL`
    - Turn off "Connection pooling" and copy again → this is `DIRECT_URL`
 
-### 2. Load the tables + demo data (from your laptop, once)
-```bash
-git clone https://github.com/semitechniranjan-byte/inventory-management.git
-cd inventory-management
-npm install
-cp .env.example .env      # then paste your Neon URLs into .env
-npx prisma migrate deploy # creates the tables
-npm run db:seed           # OPTIONAL: demo data (34 products, suppliers, 3 years of sales, staff login). Wipes existing data!
-```
+### 2. Tables + demo data – automatic
+Nothing to run on your laptop. Every Vercel build runs `prisma migrate deploy` (creates/updates tables).
+If `SEED_DEMO_DATA=true` **and the database has no products**, the build also loads the demo data.
+It never touches a database that already has products.
+
+Later you can reload fresh demo data any time from **Shop Settings → Demo data → Reset** (admin only, wipes everything).
 
 ### 3. Deploy the app on Vercel
 1. Go to <https://vercel.com> → sign up with GitHub (Hobby plan, free).
@@ -92,9 +89,11 @@ npm run db:seed           # OPTIONAL: demo data (34 products, suppliers, 3 years
 | `NEXT_PUBLIC_CURRENCY` | `INR` |
 | `NEXT_PUBLIC_LOCALE` | `en-IN` |
 | `NEXT_PUBLIC_SHOP_NAME` | client's shop name |
+| `SEED_DEMO_DATA` | `true` for the demo, `false` (or remove) for a real shop |
 
-4. Click **Deploy**. The build runs `prisma migrate deploy` automatically, so future schema changes apply themselves.
-5. Open the `https://<project>.vercel.app` URL and log in.
+4. Click **Deploy**.
+5. **Settings → Functions → Function Region** → pick the same region as Neon (Singapore = `sin1`), then **Deployments → ⋯ → Redeploy**. The build runs `prisma migrate deploy` automatically, so future schema changes apply themselves.
+6. Open the `https://<project>.vercel.app` URL and log in.
 
 > Health check: `https://<your-app>/api/health` returns `{"ok":true}` when the DB is reachable.
 
@@ -102,7 +101,7 @@ npm run db:seed           # OPTIONAL: demo data (34 products, suppliers, 3 years
 Vercel runs `prisma migrate deploy` on every build, so new tables/columns are added automatically when you push. Existing data is kept.
 
 ### Before the demo
-- Run `npm run db:seed` the evening before so "Sales today" and the charts show fresh numbers (the demo data is generated relative to the current date).
+- Click **Shop Settings → Reset to demo data** on the morning of the demo so "Sales today" and the charts show fresh numbers (the demo data is generated relative to the current date).
 - Change the demo shop details (name, address, GSTIN, UPI ID) in **Shop Settings** – the seed fills in sample values.
 - To start the client on a clean system: skip the seed, or truncate the tables in Neon's SQL editor.
 

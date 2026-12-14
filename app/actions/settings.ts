@@ -14,3 +14,13 @@ export async function saveSettings(_: unknown, form: FormData) {
   revalidatePath("/", "layout");
   return { ok: "Settings saved" };
 }
+
+/** Wipes everything and reloads the demo data (admin only). */
+export async function resetDemoData(_: unknown, form: FormData) {
+  await requireAdmin();
+  if (form.get("confirm") !== "RESET") return { error: 'Type RESET in capitals to confirm' };
+  const { seedDemo } = await import("@/prisma/demo-data");
+  await seedDemo(prisma, () => {});
+  revalidatePath("/", "layout");
+  return { ok: "Demo data loaded – sales history now runs up to today." };
+}
