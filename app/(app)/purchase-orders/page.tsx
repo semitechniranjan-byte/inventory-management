@@ -44,8 +44,8 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
             {s ? s[0] + s.slice(1).toLowerCase() : "All"}
           </Link>
         ))}
-        <form action={createEmptyPO} className="ml-auto flex gap-2">
-          <select name="supplierId" className="input py-1.5" defaultValue="">
+        <form action={createEmptyPO} className="flex w-full gap-2 md:ml-auto md:w-auto">
+          <select name="supplierId" className="input min-w-0 flex-1 py-1.5" defaultValue="" aria-label="Supplier for new order">
             <option value="">No supplier</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
@@ -54,7 +54,23 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="m-hide-3 m-hide-4 w-full md:min-w-[640px]">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {orders.map((o) => (
+            <li key={o.id}>
+              <Link href={`/purchase-orders/${o.id}`} className="block p-4 hover:bg-slate-50">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{o.supplier?.name ?? "No supplier"}</span>
+                  <POStatus status={o.status} />
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
+                  <span className="truncate"><span className="font-medium text-brand">{o.poNo}</span> · {date(o.createdAt)} · {num(o.items.length)} items</span>
+                  <span className="tabular shrink-0 text-sm font-semibold text-ink">{money(o.items.reduce((a, i) => a + i.quantity * Number(i.unitCost), 0))}</span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full md:table md:min-w-[640px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr><th className="th">PO no.</th><th className="th">Supplier</th><th className="th">Created</th><th className="th text-right">Items</th><th className="th text-right">Value</th><th className="th">Status</th></tr>
           </thead>

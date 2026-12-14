@@ -30,15 +30,39 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <PageHeader title="Sales" subtitle={`${num(count)} invoices · ${money(Number(sum._sum.total ?? 0))}`} actions={<>{isAdmin && <a href={`/api/export/sales?${new URLSearchParams({ ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}) })}`} className="btn-ghost"><Download className="h-4 w-4" /> Export</a>}<Link href="/sales/new" className="btn-primary"><Plus className="h-4 w-4" /> New sale</Link></>} />
-      <form className="card mb-4 flex flex-wrap items-end gap-3 p-3">
-        <div className="min-w-48 flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Invoice no, customer, phone or serial no." className="input" /></div>
-        <div><label className="label">From</label><input type="date" name="from" defaultValue={sp.from} className="input" /></div>
-        <div><label className="label">To</label><input type="date" name="to" defaultValue={sp.to} className="input" /></div>
+      <form className="card mb-4 grid grid-cols-2 items-end gap-3 p-3 md:flex md:flex-wrap">
+        <div className="col-span-2 md:min-w-48 md:flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Invoice, customer or phone" className="input" /></div>
+        <div><label className="label">From</label><input type="date" name="from" defaultValue={sp.from} className="input w-full" /></div>
+        <div><label className="label">To</label><input type="date" name="to" defaultValue={sp.to} className="input w-full" /></div>
         <button className="btn-ghost">Filter</button>
         {(sp.q || sp.from || sp.to) && <Link href="/sales" className="btn-ghost">Clear</Link>}
       </form>
       <div className="card overflow-x-auto">
-        <table className="m-hide-2 m-hide-4 m-hide-5 m-hide-6 w-full md:min-w-[640px]">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {sales.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 p-4">
+              <Link href={`/sales/${s.id}`} className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{s.customerName ?? "Walk-in customer"}</span>
+                  <span className="tabular shrink-0 font-semibold">{money(Number(s.total))}</span>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
+                  <span className="truncate"><span className="font-medium text-brand">{s.invoiceNo}</span> · {dateTime(s.createdAt)}</span>
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-ink">{s.paymentMode}</span>
+                </div>
+              </Link>
+              {isAdmin && (
+                <form action={deleteSale}>
+                  <input type="hidden" name="id" value={s.id} />
+                  <ConfirmButton message={`Cancel bill ${s.invoiceNo}? Its items go back into stock.`} className={`${ICON} hover:bg-red-50 hover:text-red-600`} title="Cancel bill">
+                    <Trash2 className="h-4 w-4" />
+                  </ConfirmButton>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full md:table md:min-w-[640px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr><th className="th">Invoice</th><th className="th">Date</th><th className="th">Customer</th><th className="th">Payment</th><th className="th">By</th><th className="th text-right">Items</th><th className="th text-right">Total</th><th className="th" /></tr>
           </thead>

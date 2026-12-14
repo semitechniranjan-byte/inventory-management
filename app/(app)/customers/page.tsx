@@ -30,8 +30,8 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Customers" subtitle="Built automatically from bills that have a customer name or phone" />
-      <form className="card mb-4 flex flex-wrap items-end gap-3 p-3">
-        <div className="min-w-48 flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Name or phone" className="input" /></div>
+      <form className="card mb-4 grid grid-cols-[1fr_auto] items-end gap-3 p-3 md:flex md:flex-wrap">
+        <div className="col-span-2 md:min-w-48 md:flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Name or phone" className="input" /></div>
         <div>
           <label className="label">Sort by</label>
           <select name="sort" defaultValue={sort} className="input"><option value="spent">Total spent</option><option value="recent">Most recent</option></select>
@@ -39,7 +39,25 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         <button className="btn-ghost">Apply</button>
       </form>
       <div className="card overflow-x-auto">
-        <table className="m-hide-4 m-hide-5 w-full md:min-w-[640px]">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-center gap-3 p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-sm font-semibold text-brand">{(r.name ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
+              <Link href={`/sales?q=${encodeURIComponent(r.phone ?? r.name ?? "")}`} className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium">{r.name ?? "—"}</span>
+                  <span className="tabular shrink-0 font-semibold">{money(r.spent)}</span>
+                </div>
+                <div className="mt-0.5 flex justify-between gap-2 text-xs text-ink-2">
+                  <span className="truncate">{r.phone ?? "no phone"}</span>
+                  <span className="shrink-0">{num(Number(r.visits))} bills · last {date(r.last)}</span>
+                </div>
+              </Link>
+              {r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost shrink-0 px-2 py-1.5" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full md:table md:min-w-[640px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr><th className="th">Customer</th><th className="th text-right">Bills</th><th className="th text-right">Total spent</th><th className="th">Customer since</th><th className="th">Last purchase</th><th className="th" /></tr>
           </thead>

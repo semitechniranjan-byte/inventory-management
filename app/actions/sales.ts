@@ -60,10 +60,12 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
           serials: i.serials?.trim() || null,
         });
       }
-      const count = await tx.sale.count();
+      // Next number after the highest INV-000123 style invoice.
+      const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
+        SELECT MAX(CAST(SUBSTRING("invoiceNo" FROM 5) AS INTEGER)) AS max FROM "Sale" WHERE "invoiceNo" ~ '^INV-[0-9]+$'`;
       return tx.sale.create({
         data: {
-          invoiceNo: `INV-${Date.now().toString(36).toUpperCase()}-${count + 1}`,
+          invoiceNo: `INV-${String(Number(max ?? 0) + 1).padStart(6, "0")}`,
           customerName: input.customerName?.trim() || null,
           customerPhone: input.customerPhone?.replace(/[^\d+]/g, "") || null,
           paymentMode: input.paymentMode || "Cash",

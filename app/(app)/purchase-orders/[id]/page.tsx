@@ -99,20 +99,21 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
             </div>
           </div>
 
-          <table className="mt-4 w-full">
+          <div className="-mx-1 mt-4 overflow-x-auto px-1">
+          <table className="w-full">
             <thead className="border-y border-black/10">
-              <tr><th className="th">Product</th><th className="th text-right">In stock</th><th className="th text-right">Order qty</th><th className="th text-right">Unit cost</th><th className="th text-right">Amount</th></tr>
+              <tr><th className="th">Product</th><th className="th hidden text-right md:table-cell">In stock</th><th className="th text-right">Order qty</th><th className="th text-right">Unit cost</th><th className="th text-right">Amount</th></tr>
             </thead>
             <tbody className="divide-y divide-black/5">
               {po.items.map((i) => (
                 <tr key={i.id}>
                   <td className="td"><Link href={`/products/${i.productId}`} className="font-medium hover:underline">{i.product.name}</Link><div className="text-xs text-ink-2">{i.product.sku}</div></td>
-                  <td className="td tabular text-right text-ink-2">{num(i.product.stock)} {i.product.unit}</td>
+                  <td className="td tabular hidden text-right text-ink-2 md:table-cell">{num(i.product.stock)} {i.product.unit}</td>
                   <td className="td tabular text-right">
-                    {draft ? <input name={`qty_${i.id}`} type="number" min={0} defaultValue={i.quantity} className="input w-24 text-right" /> : `${num(i.quantity)} ${i.product.unit}`}
+                    {draft ? <input name={`qty_${i.id}`} type="number" min={0} defaultValue={i.quantity} className="input w-20 text-right md:w-24" /> : `${num(i.quantity)} ${i.product.unit}`}
                   </td>
                   <td className="td tabular text-right">
-                    {draft ? <input name={`cost_${i.id}`} type="number" min={0} step="0.01" defaultValue={Number(i.unitCost)} className="input w-32 text-right" /> : money2(Number(i.unitCost))}
+                    {draft ? <input name={`cost_${i.id}`} type="number" min={0} step="0.01" defaultValue={Number(i.unitCost)} className="input w-24 text-right md:w-32" /> : money2(Number(i.unitCost))}
                   </td>
                   <td className="td tabular text-right">{money(i.quantity * Number(i.unitCost))}</td>
                 </tr>
@@ -123,6 +124,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
               <tr><td colSpan={4} className="td font-semibold">Total</td><td className="td tabular text-right text-lg font-semibold">{money(total)}</td></tr>
             </tfoot>
           </table>
+          </div>
           {draft && po.items.length > 0 && (
             <div className="mt-2 flex items-center gap-3 print:hidden">
               <button className="btn-ghost">Save changes</button>
@@ -134,7 +136,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
         {draft && (
           <form action={addPOItem} className="mt-4 flex flex-wrap items-end gap-2 border-t border-black/5 pt-4 print:hidden">
             <input type="hidden" name="orderId" value={po.id} />
-            <div className="min-w-60 flex-1">
+            <div className="w-full flex-1 md:min-w-60">
               <label className="label">Add product</label>
               <select name="productId" required className="input" defaultValue="">
                 <option value="" disabled>Select…</option>
