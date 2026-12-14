@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { updateSaleDetails } from "@/app/actions/sales";
 import Notice from "@/components/Notice";
 
@@ -9,8 +8,8 @@ type S = { id: number; customerName: string | null; customerPhone: string | null
 
 export default function SaleEditForm({ sale }: { sale: S }) {
   const [state, action, pending] = useActionState(updateSaleDetails, null);
-  const router = useRouter();
-  useEffect(() => { if (state?.ok) router.refresh(); }, [state, router]);
+  // Full reload so the bill shows the new details right away.
+  useEffect(() => { if (state?.ok) window.location.reload(); }, [state]);
   return (
     <form action={action} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_140px_auto] sm:items-end">
       <input type="hidden" name="id" value={sale.id} />

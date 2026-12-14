@@ -60,14 +60,14 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
         <div className="card p-3"><div className="text-xs text-ink-2">Total sold</div><div className="tabular text-xl font-semibold">{num(soldAll._sum.quantity ?? 0)}</div><div className="text-xs text-ink-2">{money(Number(soldAll._sum.lineTotal ?? 0))}</div></div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
+      <div className="space-y-4">
         <ProductForm
           categories={cats}
           suppliers={suppliers}
           product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate) }}
         />
-        <div className="space-y-4">
-          <form action={adjustStock} className="card space-y-2 p-4">
+        <div className="grid gap-4 md:grid-cols-3">
+          <form action={adjustStock} className="card h-fit space-y-2 p-4">
             <h3 className="font-semibold">Correct stock count</h3>
             <p className="text-xs text-ink-2">After a physical count, set the exact quantity on hand.</p>
             <input type="hidden" name="id" value={p.id} />

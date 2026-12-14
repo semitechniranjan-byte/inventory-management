@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X, ShoppingCart } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSale } from "@/app/actions/sales";
@@ -139,7 +139,15 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                   </tr>
                 );
               })}
-              {!lines.length && <tr><td colSpan={5} className="td py-10 text-center text-ink-2">Search above and add products to the bill.</td></tr>}
+              {!lines.length && (
+                <tr>
+                  <td colSpan={5} className="td py-14 text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand"><ShoppingCart className="h-6 w-6" /></div>
+                    <div className="mt-3 font-medium">No items in this bill yet</div>
+                    <div className="mt-1 text-sm text-ink-2">Search by name, SKU or brand above, or scan a barcode.</div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

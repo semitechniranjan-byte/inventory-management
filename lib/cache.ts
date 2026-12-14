@@ -13,7 +13,6 @@ export function refreshData() {
   revalidateTag("inventory");
 }
 
-/** Like refreshData, but leaves the page refresh to the client (router.refresh()). */
-export function refreshCachesOnly() {
-  revalidateTag("inventory");
-}
+/** For forms that refresh the page themselves (router.refresh()): no server-side
+ *  revalidation, so the action returns immediately. The menu badge refreshes within 60 s. */
+export function refreshCachesOnly() {}
