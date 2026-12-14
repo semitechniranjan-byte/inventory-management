@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireSession } from "@/lib/session";
-import { refreshData } from "@/lib/cache";
+import { refreshCachesOnly, refreshData } from "@/lib/cache";
 
 export type SaleInput = {
   customerName?: string;
@@ -98,7 +98,7 @@ export async function deleteSale(form: FormData) {
 }
 
 /** Correct the customer / payment details of a bill (items stay the same). */
-export async function updateSaleDetails(form: FormData) {
+export async function updateSaleDetails(_: unknown, form: FormData): Promise<{ ok?: string } | null> {
   await requireAdmin();
   const id = Number(form.get("id"));
   await prisma.sale.update({
@@ -109,6 +109,6 @@ export async function updateSaleDetails(form: FormData) {
       paymentMode: String(form.get("paymentMode") || "Cash"),
     },
   });
-  refreshData();
-  redirect(`/sales/${id}?saved=1`);
+  refreshCachesOnly();
+  return { ok: "Saved" };
 }

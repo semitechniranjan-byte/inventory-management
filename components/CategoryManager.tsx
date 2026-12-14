@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Check, FolderOpen, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { createCategory, deleteCategory, renameCategory } from "@/app/actions/categories";
@@ -15,7 +16,8 @@ const iconBtn = "inline-flex h-8 w-8 items-center justify-center rounded-md text
 function EditableName({ id, name, big }: { id: number; name: string; big?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState(renameCategory, null);
-  useEffect(() => { if (state?.ok) setEditing(false); }, [state]);
+  const router = useRouter();
+  useEffect(() => { if (state?.ok) { setEditing(false); router.refresh(); } }, [state, router]);
   if (!editing)
     return (
       <div className="flex min-w-0 items-center gap-1">
@@ -55,7 +57,8 @@ function DeleteBtn({ id, name, blocked }: { id: number; name: string; blocked?: 
 function AddSub({ parentId, parentName }: { parentId: number; parentName: string }) {
   const [state, action, pending] = useActionState(createCategory, null);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
+  const router = useRouter();
+  useEffect(() => { if (state?.ok) { ref.current?.reset(); router.refresh(); } }, [state, router]);
   return (
     <form ref={ref} action={action} className="border-t border-black/5 p-3">
       <input type="hidden" name="parentId" value={parentId} />
@@ -71,7 +74,8 @@ function AddSub({ parentId, parentName }: { parentId: number; parentName: string
 function AddMain() {
   const [state, action, pending] = useActionState(createCategory, null);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
+  const router = useRouter();
+  useEffect(() => { if (state?.ok) { ref.current?.reset(); router.refresh(); } }, [state, router]);
   return (
     <form ref={ref} action={action} className="card space-y-3 p-4">
       <div>

@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
-import { refreshData } from "@/lib/cache";
+import { refreshCachesOnly, refreshData } from "@/lib/cache";
 
 export type CatState = { error?: string; ok?: string } | null;
 
@@ -11,7 +11,7 @@ async function add(name: string, parentId: number | null): Promise<CatState> {
   const exists = await prisma.category.findFirst({ where: { name: { equals: name, mode: "insensitive" }, parentId } });
   if (exists) return { error: `"${name}" already exists` };
   await prisma.category.create({ data: { name, parentId } });
-  refreshData();
+  refreshCachesOnly();
   return { ok: `Added "${name}"` };
 }
 
@@ -30,7 +30,7 @@ export async function renameCategory(_: CatState, form: FormData): Promise<CatSt
   const dup = await prisma.category.findFirst({ where: { name: { equals: name, mode: "insensitive" }, parentId: cat.parentId, NOT: { id } } });
   if (dup) return { error: `"${name}" already exists` };
   await prisma.category.update({ where: { id }, data: { name } });
-  refreshData();
+  refreshCachesOnly();
   return { ok: "Saved" };
 }
 

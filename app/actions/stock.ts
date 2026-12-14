@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
-import { refreshData } from "@/lib/cache";
+import { refreshCachesOnly, refreshData } from "@/lib/cache";
 
 export type StockState = { error?: string; ok?: string } | null;
 
@@ -59,7 +59,7 @@ export async function updateStockEntry(_: StockState, form: FormData): Promise<S
     }),
     prisma.product.update({ where: { id: entry.productId }, data: { stock: { increment: diff } } }),
   ]);
-  refreshData();
+  refreshCachesOnly();
   return { ok: "Saved" };
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { deleteStockEntry, updateStockEntry } from "@/app/actions/stock";
@@ -12,7 +13,10 @@ const ICON = "inline-flex h-8 w-8 items-center justify-center rounded-md text-in
 export default function StockEntryRow({ e, isAdmin }: { e: E; isAdmin: boolean }) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState(updateStockEntry, null);
-  useEffect(() => { if (state?.ok) setEditing(false); }, [state]);
+  const router = useRouter();
+  useEffect(() => {
+    if (state?.ok) { setEditing(false); router.refresh(); }
+  }, [state, router]);
 
   if (editing)
     return (

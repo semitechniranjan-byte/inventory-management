@@ -10,6 +10,14 @@ async function run() {
   }
   const prisma = new PrismaClient();
   try {
+    // One-time cleanup: the first demo had mobile-shop data. Replace it with the
+    // construction & furniture demo data (only the old demo categories trigger this).
+    const oldDemo = await prisma.category.count({ where: { name: { in: ["Mobiles", "Tablets", "Laptops", "Accessories"] } } });
+    if (oldDemo > 0) {
+      console.log("[seed] old mobile-shop demo data found – replacing with construction & furniture demo data");
+      await seedDemo(prisma, (m) => console.log("[seed]", m));
+      return;
+    }
     const products = await prisma.product.count();
     if (products > 0) {
       console.log(`[seed] database already has ${products} products – skipping demo data`);

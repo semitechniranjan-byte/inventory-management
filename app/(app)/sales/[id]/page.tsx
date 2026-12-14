@@ -1,10 +1,11 @@
+import SaleEditForm from "@/components/SaleEditForm";
 import { ArrowLeft, Ban, MessageCircle, Pencil, Plus } from "lucide-react";
 import Notice from "@/components/Notice";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import PrintButton from "@/components/PrintButton";
-import { deleteSale, updateSaleDetails } from "@/app/actions/sales";
+import { deleteSale } from "@/app/actions/sales";
 import ConfirmButton from "@/components/ConfirmButton";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
@@ -73,18 +74,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
       {session?.role === "ADMIN" && (
         <details className="card mb-4 p-3 print:hidden">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-brand"><Pencil className="h-4 w-4" /> Edit customer &amp; payment</summary>
-          <form action={updateSaleDetails} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_140px_auto] sm:items-end">
-            <input type="hidden" name="id" value={sale.id} />
-            <div><label className="label">Customer name</label><input name="customerName" defaultValue={sale.customerName ?? ""} className="input" /></div>
-            <div><label className="label">Phone</label><input name="customerPhone" defaultValue={sale.customerPhone ?? ""} className="input" /></div>
-            <div>
-              <label className="label">Payment</label>
-              <select name="paymentMode" defaultValue={sale.paymentMode} className="input">
-                {["Cash", "UPI", "Card", "Credit"].map((m) => <option key={m}>{m}</option>)}
-              </select>
-            </div>
-            <button className="btn-primary">Save</button>
-          </form>
+          <SaleEditForm sale={{ id: sale.id, customerName: sale.customerName, customerPhone: sale.customerPhone, paymentMode: sale.paymentMode }} />
         </details>
       )}
       <div className="card p-6 print:border-0 print:p-0 print:shadow-none">
