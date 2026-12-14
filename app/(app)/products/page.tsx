@@ -74,7 +74,38 @@ export default async function Products({ searchParams }: { searchParams: Promise
       </form>
 
       <div className="card overflow-x-auto">
-        <table className="m-hide-2 m-hide-3 m-hide-5 m-hide-6 w-full md:min-w-[820px]">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {rows.map((p) => (
+            <li key={p.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium leading-snug hover:underline">{p.name}</Link> : <span className="font-medium leading-snug">{p.name}</span>}
+                  <div className="mt-0.5 text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName}{p.brand ? ` · ${p.brand}` : ""}</div>
+                </div>
+                <StatusBadge status={p.status} />
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="flex gap-5 text-sm">
+                  <div><div className="text-[11px] uppercase tracking-wide text-ink-2">Stock</div><div className="tabular font-semibold">{num(p.stock)} <span className="text-xs font-normal text-ink-2">{p.unit}</span></div></div>
+                  <div><div className="text-[11px] uppercase tracking-wide text-ink-2">Price</div><div className="tabular font-semibold">{money(p.sellPrice)}</div></div>
+                </div>
+                {isAdmin && (
+                  <div className="flex gap-0.5">
+                    <Link href={`/stock?product=${p.id}`} className={ICON} title="Add stock" aria-label={`Add stock to ${p.name}`}><Truck className="h-4 w-4" /></Link>
+                    <Link href={`/products/${p.id}`} className={ICON} title="Edit" aria-label={`Edit ${p.name}`}><Pencil className="h-4 w-4" /></Link>
+                    <form action={deleteProduct}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <ConfirmButton message={`Delete "${p.name}"? If it has sales it will be archived instead, so your reports stay correct.`} className={`${ICON} hover:bg-red-50 hover:text-red-600`} title="Delete">
+                        <Trash2 className="h-4 w-4" />
+                      </ConfirmButton>
+                    </form>
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full md:table md:min-w-[820px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr>
               <th className="th">Product</th>

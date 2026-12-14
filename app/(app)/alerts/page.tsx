@@ -1,4 +1,4 @@
-import { ClipboardList, Send, Zap } from "lucide-react";
+import { ClipboardList, Send, Truck, Zap } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAlerts, STATUS_META, type StockStatus } from "@/lib/inventory";
@@ -46,7 +46,29 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="m-hide-3 m-hide-4 m-hide-6 m-hide-7 w-full md:min-w-[980px]">
+        <ul className="divide-y divide-black/5 md:hidden">
+          {alerts.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => (
+            <li key={p.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium leading-snug hover:underline">{p.name}</Link> : <span className="font-medium leading-snug">{p.name}</span>}
+                  <div className="mt-0.5 text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName} · delivery {p.leadTimeDays}d</div>
+                </div>
+                <StatusBadge status={p.status} />
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2.5 text-center">
+                <div><div className="tabular text-sm font-semibold">{num(p.stock)} <span className="text-xs font-normal text-ink-2">{p.unit}</span></div><div className="text-[11px] text-ink-2">In stock</div></div>
+                <div><div className={`text-sm font-semibold ${p.stock === 0 ? "text-[#b42324]" : ""}`}>{p.stock === 0 ? "Now" : p.daysLeft !== null ? `~${Math.max(1, Math.round(p.daysLeft))} days` : "—"}</div><div className="text-[11px] text-ink-2">Runs out</div></div>
+                <div><div className="tabular text-sm font-semibold">{num(p.suggestedOrderQty)}</div><div className="text-[11px] text-ink-2">Order qty</div></div>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="text-xs text-ink-2">{p.onOrder ? `${num(p.onOrder)} already on order` : p.orderByDate && p.orderByDate.getTime() - Date.now() >= 86400000 ? `Order by ${date(p.orderByDate)}` : "Order today"}</span>
+                <Link href={`/stock?product=${p.id}`} className="btn-ghost px-3 py-1.5 text-xs"><Truck className="h-3.5 w-3.5" /> Receive stock</Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full md:table md:min-w-[980px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr>
               <th className="th">Product</th>

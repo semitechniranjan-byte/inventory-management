@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Bell, Boxes, ClipboardList, Factory, FolderTree, KeyRound, LayoutDashboard, LineChart, LogOut, Menu,
-  Package, ReceiptText, Settings, Truck, Users, Wallet, type LucideIcon,
+  Package, ReceiptText, Settings, Truck, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
+import type { AlertItem } from "@/lib/cache";
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: boolean; admin?: boolean };
 const NAV: { title?: string; items: Item[] }[] = [
@@ -40,9 +41,16 @@ const NAV: { title?: string; items: Item[] }[] = [
   },
 ];
 
-export default function Sidebar({ alertCount, shop, user }: { alertCount: number; shop: string; user: { name: string; role: string } }) {
+const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
+  out: { label: "Out of stock", cls: "bg-red-50 text-red-700" },
+  reorder: { label: "Order now", cls: "bg-orange-50 text-orange-700" },
+  soon: { label: "Order soon", cls: "bg-amber-50 text-amber-700" },
+};
+
+export default function Sidebar({ alertCount, alertList, shop, user }: { alertCount: number; alertList: AlertItem[]; shop: string; user: { name: string; role: string } }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [bell, setBell] = useState(false);
   const isAdmin = user.role === "ADMIN";
   const active = (href: string) =>
     href === "/" ? path === "/" : href === "/sales" ? path === "/sales" || /^\/sales\/\d+/.test(path) : path.startsWith(href);
@@ -52,10 +60,46 @@ export default function Sidebar({ alertCount, shop, user }: { alertCount: number
       <div className="sticky top-0 z-30 flex items-center justify-between bg-[#0b1f3a] px-3 py-2.5 text-white shadow-sm print:hidden lg:hidden">
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 hover:bg-white/10" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
         <span className="truncate px-2 font-semibold">{shop}</span>
-        <Link href="/alerts" className="relative rounded-lg p-2 text-white/90 hover:bg-white/10" aria-label={`${alertCount} re-order alerts`}>
+        <button onClick={() => setBell((v) => !v)} className="relative rounded-lg p-2 text-white/90 hover:bg-white/10" aria-label={`${alertCount} stock alerts`} aria-expanded={bell}>
           <Bell className="h-5 w-5" />
           {alertCount > 0 && <span className="absolute -right-1 -top-0.5 rounded-full bg-critical px-1.5 text-[10px] font-bold text-white">{alertCount}</span>}
-        </Link>
+        </button>
+        {bell && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => setBell(false)} />
+            <div className="absolute right-2 top-full z-40 mt-2 w-[min(22rem,calc(100vw-1rem))] overflow-hidden rounded-xl bg-white text-ink shadow-2xl ring-1 ring-black/10">
+              <div className="flex items-center justify-between border-b border-black/5 px-4 py-3">
+                <div>
+                  <div className="font-semibold">Stock alerts</div>
+                  <div className="text-xs text-ink-2">{alertCount ? `${alertCount} products need attention` : "Everything is well stocked"}</div>
+                </div>
+                <button onClick={() => setBell(false)} className="rounded-md p-1 text-ink-2 hover:bg-slate-100" aria-label="Close"><X className="h-4 w-4" /></button>
+              </div>
+              <ul className="max-h-[60vh] divide-y divide-black/5 overflow-y-auto">
+                {alertList.map((a) => {
+                  const st = STATUS_STYLE[a.status] ?? STATUS_STYLE.soon;
+                  return (
+                    <li key={a.id}>
+                      <Link href={`/stock?product=${a.id}`} onClick={() => setBell(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium">{a.name}</div>
+                          <div className="text-xs text-ink-2">
+                            {a.stock === 0 ? "No stock left" : `${a.stock} ${a.unit} left${a.daysLeft !== null ? ` · ~${Math.max(1, Math.round(a.daysLeft))} days` : ""}`}
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>{st.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+                {!alertList.length && <li className="px-4 py-6 text-center text-sm text-ink-2">No alerts right now.</li>}
+              </ul>
+              <Link href="/alerts" onClick={() => setBell(false)} className="block border-t border-black/5 bg-slate-50 px-4 py-2.5 text-center text-sm font-medium text-brand hover:bg-slate-100">
+                View all re-order alerts
+              </Link>
+            </div>
+          </>
+        )}
       </div>
       {open && <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#0b1f3a] text-white shadow-xl transition-transform duration-200 print:hidden lg:w-60 lg:shadow-none lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
