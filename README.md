@@ -7,14 +7,33 @@ A web app for shops that sell **mobiles, tablets, laptops, accessories, construc
 | Area | What it does |
 |---|---|
 | **Dashboard** | Sales today / this month / this year (revenue, profit, invoices, units), sales trend chart (daily · monthly · yearly), revenue by category, top sellers, stock value |
-| **Re-order alerts** 🔔 | Warns **in advance** before an item runs out. Uses the last 30 days of sales speed + the supplier's delivery time to predict the run-out date, the "order-by" date and a suggested order quantity. Badge count in the menu. |
-| **Products** | Add/edit/archive products with SKU, brand, unit (pcs, bag, ton, kg…), cost & selling price, minimum stock level, supplier delivery days. Filter by category, status, search. |
-| **Categories** | Two levels: main category → sub-category (e.g. *Construction → Iron, Cement*; *Furniture → Sofa, Bed, Table, Chair*). Add/rename/delete. |
-| **New sale (billing)** | Search products, add to bill, change qty/price, payment mode (Cash/UPI/Card/Credit). Stock is reduced automatically and can never go negative. Printable invoice. Cancelling a sale puts stock back. |
-| **Stock in** | Record stock received from suppliers (qty, cost, supplier, bill no). Stock correction after a physical count. |
-| **Reports** | Daily (30 days), monthly (12 months), yearly (5 years) tables + chart, by category, top products, **CSV export**. |
-| **Login** | Single admin login (email + password from environment variables). |
+| **Re-order alerts** 🔔 | Warns **in advance** before an item runs out. Uses the last 30 days of sales speed + the supplier's delivery time to predict the run-out date, the "order-by" date and a suggested order quantity. Shows quantity already **on order**. Badge count in the menu. |
+| **Purchase orders** 📋 | One click on the alerts page creates draft purchase orders, **one per supplier**. Edit qty/cost → *Mark as ordered* → **send to supplier on WhatsApp** or print → *Goods received* adds everything to stock automatically. |
+| **Suppliers** 🏭 | Supplier list with phone/WhatsApp, GSTIN, address, purchase value for the last 12 months. Each product can have a default supplier. |
+| **Billing (New sale)** 🧾 | Search or **scan a barcode** (USB barcode scanners work out of the box), qty/price, **bill discount**, Cash/UPI/Card/Credit, **IMEI / serial numbers** per item. Stock is reduced automatically and can never go negative. |
+| **GST invoice** | Shop name/address/GSTIN, HSN codes, GST % per item, CGST/SGST summary, discount, **UPI payment QR code** with the exact amount, printable, **"Send on WhatsApp"** to the customer. |
+| **Warranty lookup** | Search sales by **IMEI / serial number**, invoice no., customer name or phone. |
+| **Customers** 👥 | Built automatically from bills: number of visits, total spent, first/last purchase, WhatsApp button. |
+| **Products** | SKU, barcode, brand, HSN, GST rate, unit (pcs, bag, ton, kg…), cost & selling price, minimum stock, supplier delivery days, default supplier. Filter by category/status. **Export stock to Excel (CSV).** |
+| **Categories** | Two levels: main category → sub-category (e.g. *Construction → Iron, Cement*; *Furniture → Sofa, Bed, Table, Chair*). |
+| **Stock in** | Record stock received (qty, cost, supplier, bill no). Stock correction after a physical count. |
+| **Reports** | Daily (30 days), monthly (12 months), yearly (5 years) + by category + top products. **Export** summary or every sold line (with GST, profit, IMEI) to Excel/CSV. |
+| **Staff & users** 🔑 | Owner + any number of staff logins. Each bill records who made it. |
+| **Shop settings** ⚙️ | Shop name, address, phone, GSTIN, UPI ID, invoice footer – no code change needed. |
 | Mobile friendly | Works on phone, tablet and laptop browsers. |
+
+### Roles
+
+| | Admin / Owner | Staff |
+|---|---|---|
+| New sale, view sales & invoices, customers | ✅ | ✅ |
+| Stock in, view products & re-order alerts | ✅ | ✅ |
+| Dashboard, reports, profit, exports | ✅ | ❌ |
+| Add/edit products, categories, suppliers, purchase orders | ✅ | ❌ |
+| Cancel a bill, correct stock, users, settings | ✅ | ❌ |
+
+The **owner** login comes from the `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables. Staff are created in **Staff & Users**.
+Demo data includes the staff login `staff@shop.com` / `staff123`.
 
 ### How the re-order alert works
 
@@ -54,7 +73,7 @@ cd inventory-management
 npm install
 cp .env.example .env      # then paste your Neon URLs into .env
 npx prisma migrate deploy # creates the tables
-npm run db:seed           # OPTIONAL: demo data (34 products, 3 years of sales). Wipes existing data!
+npm run db:seed           # OPTIONAL: demo data (34 products, suppliers, 3 years of sales, staff login). Wipes existing data!
 ```
 
 ### 3. Deploy the app on Vercel
@@ -79,8 +98,12 @@ npm run db:seed           # OPTIONAL: demo data (34 products, 3 years of sales).
 
 > Health check: `https://<your-app>/api/health` returns `{"ok":true}` when the DB is reachable.
 
+### Updating an existing deployment
+Vercel runs `prisma migrate deploy` on every build, so new tables/columns are added automatically when you push. Existing data is kept.
+
 ### Before the demo
 - Run `npm run db:seed` the evening before so "Sales today" and the charts show fresh numbers (the demo data is generated relative to the current date).
+- Change the demo shop details (name, address, GSTIN, UPI ID) in **Shop Settings** – the seed fills in sample values.
 - To start the client on a clean system: skip the seed, or truncate the tables in Neon's SQL editor.
 
 ---
@@ -101,7 +124,7 @@ Useful scripts: `npm run db:studio` (browse the DB), `npm run build`, `npm run l
 - **Vercel Pro** (commercial use, team members) – no code change.
 - **Neon Launch** plan (more storage, no auto-sleep, backups) – just keep the same URLs.
 - Or move to any Postgres (AWS RDS, Supabase, DigitalOcean) by changing `DATABASE_URL` / `DIRECT_URL`.
-- Next steps worth adding: multiple staff users & roles, GST on invoices, suppliers & purchase orders, barcode scanning, email/WhatsApp alerts for low stock, IMEI / serial-number tracking for phones and laptops.
+- Next steps worth adding: automatic daily WhatsApp/email low-stock message (needs a paid WhatsApp Business API or email service), multiple shop branches, customer credit (udhaar) ledger, returns & exchanges, IGST for inter-state sales, e-invoicing.
 
 ## Project structure
 

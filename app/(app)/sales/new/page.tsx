@@ -13,7 +13,9 @@ export default async function NewSale() {
       <PageHeader title="New sale" subtitle="Stock is reduced automatically when the sale is completed" />
       <SaleForm
         products={products.map((p) => ({
-          id: p.id, name: p.name, sku: p.sku, brand: p.brand, unit: p.unit, stock: p.stock, sellPrice: Number(p.sellPrice),
+          id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, brand: p.brand, unit: p.unit, stock: p.stock,
+          sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate),
+          serialTracked: p.unit === "pcs", // optional IMEI / serial box for countable items
           category: p.category.parent ? `${p.category.parent.name} › ${p.category.name}` : p.category.name,
         }))}
       />

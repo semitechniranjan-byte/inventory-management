@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import POStatus from "@/components/POStatus";
+import PrintButton from "@/components/PrintButton";
+import { addPOItem, deletePO, setPOStatus, updatePOItems } from "@/app/actions/purchase-orders";
+import { prisma } from "@/lib/prisma";
+import { getSettings } from "@/lib/settings";
+import { waLink } from "@/lib/whatsapp";
+import { date, money, money2, num } from "@/lib/format";
+
+function StatusButton({ id, status, label, cls }: { id: number; status: string; label: string; cls: string }) {
+  return (
+    <form action={setPOStatus}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="status" value={status} />
+      <button className={cls}>{label}</button>
+    </form>
+  );
+}
+
+export default async function PODetail({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!id) notFound();
+  const [po, suppliers, products, shop] = await Promise.all([
+    prisma.purchaseOrder.findUnique({ where: { id }, include: { supplier: true, items: { include: { product: true }, orderBy: { id: "asc" } } } }),
+    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, sku: true, stock: true, unit: true } }),
+    getSettings(),
+  ]);
+  if (!po) notFound();
+  const draft = po.status === "DRAFT";
+  const total = po.items.reduce((a, i) => a + i.quantity * Number(i.unitCost), 0);
+  const waText = [
+    `*Purchase order ${po.poNo}*`,
+    `From: ${shop.shopName}${shop.phone ? ` (${shop.phone})` : ""}`,
+    "",
+    ...po.items.map((i) => `• ${i.product.name} (${i.product.sku}) – ${i.quantity} ${i.product.unit}`),
+    "",
+    po.note ?? "",
+    "Please confirm availability and delivery date. Thank you.",
+  ].join("\n");
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <Link href="/purchase-orders" className="btn-ghost">← All orders</Link>
+        <PrintButton />
+        {po.items.length > 0 && po.status !== "CANCELLED" && (
+          <a href={waLink(po.supplier?.phone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost">💬 Send to supplier on WhatsApp</a>
+        )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          {draft && po.items.length > 0 && <StatusButton id={po.id} status="ORDERED" label="📤 Mark as ordered" cls="btn-primary" />}
+          {(po.status === "ORDERED" || draft) && po.items.length > 0 && <StatusButton id={po.id} status="RECEIVED" label="✓ Goods received – add to stock" cls={po.status === "ORDERED" ? "btn-primary" : "btn-ghost"} />}
+          {po.status !== "RECEIVED" && po.status !== "CANCELLED" && <StatusButton id={po.id} status="CANCELLED" label="Cancel order" cls="btn-danger" />}
+          {po.status !== "RECEIVED" && (
+            <form action={deletePO}><input type="hidden" name="id" value={po.id} /><button className="btn-danger">Delete</button></form>
+          )}
+        </div>
+      </div>
+
+      <div className="card p-6 print:border-0 print:p-0 print:shadow-none">
+        <div className="flex flex-wrap justify-between gap-4 border-b border-black/10 pb-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-2">Purchase order</div>
+            <div className="text-xl font-semibold">{po.poNo}</div>
+            <div className="mt-1"><POStatus status={po.status} /></div>
+          </div>
+          <div className="text-right text-sm">
+            <div className="font-semibold">{shop.shopName}</div>
+            {shop.address && <div className="max-w-xs text-xs text-ink-2">{shop.address}</div>}
+            {shop.gstin && <div className="text-xs">GSTIN {shop.gstin}</div>}
+            <div className="mt-1 text-xs text-ink-2">
+              Created {date(po.createdAt)}
+              {po.orderedAt && <> · Ordered {date(po.orderedAt)}</>}
+              {po.receivedAt && <> · Received {date(po.receivedAt)}</>}
+            </div>
+          </div>
+        </div>
+
+        <form action={updatePOItems}>
+          <input type="hidden" name="orderId" value={po.id} />
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label">Supplier</label>
+              {draft ? (
+                <select name="supplierId" defaultValue={po.supplierId ?? ""} className="input">
+                  <option value="">— None —</option>
+                  {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              ) : (
+                <div className="text-sm">{po.supplier?.name ?? "—"}{po.supplier?.phone ? ` · ${po.supplier.phone}` : ""}</div>
+              )}
+            </div>
+            <div>
+              <label className="label">Note</label>
+              {draft ? <input name="note" defaultValue={po.note ?? ""} className="input" /> : <div className="text-sm">{po.note ?? "—"}</div>}
+            </div>
+          </div>
+
+          <table className="mt-4 w-full">
+            <thead className="border-y border-black/10">
+              <tr><th className="th">Product</th><th className="th text-right">In stock</th><th className="th text-right">Order qty</th><th className="th text-right">Unit cost</th><th className="th text-right">Amount</th></tr>
+            </thead>
+            <tbody className="divide-y divide-black/5">
+              {po.items.map((i) => (
+                <tr key={i.id}>
+                  <td className="td"><Link href={`/products/${i.productId}`} className="font-medium hover:underline">{i.product.name}</Link><div className="text-xs text-ink-2">{i.product.sku}</div></td>
+                  <td className="td tabular text-right text-ink-2">{num(i.product.stock)} {i.product.unit}</td>
+                  <td className="td tabular text-right">
+                    {draft ? <input name={`qty_${i.id}`} type="number" min={0} defaultValue={i.quantity} className="input w-24 text-right" /> : `${num(i.quantity)} ${i.product.unit}`}
+                  </td>
+                  <td className="td tabular text-right">
+                    {draft ? <input name={`cost_${i.id}`} type="number" min={0} step="0.01" defaultValue={Number(i.unitCost)} className="input w-32 text-right" /> : money2(Number(i.unitCost))}
+                  </td>
+                  <td className="td tabular text-right">{money(i.quantity * Number(i.unitCost))}</td>
+                </tr>
+              ))}
+              {!po.items.length && <tr><td colSpan={5} className="td py-8 text-center text-ink-2">No items yet – add products below.</td></tr>}
+            </tbody>
+            <tfoot className="border-t border-black/10">
+              <tr><td colSpan={4} className="td font-semibold">Total</td><td className="td tabular text-right text-lg font-semibold">{money(total)}</td></tr>
+            </tfoot>
+          </table>
+          {draft && po.items.length > 0 && (
+            <div className="mt-2 flex items-center gap-3 print:hidden">
+              <button className="btn-ghost">Save changes</button>
+              <span className="text-xs text-ink-2">Set qty to 0 to remove a line.</span>
+            </div>
+          )}
+        </form>
+
+        {draft && (
+          <form action={addPOItem} className="mt-4 flex flex-wrap items-end gap-2 border-t border-black/5 pt-4 print:hidden">
+            <input type="hidden" name="orderId" value={po.id} />
+            <div className="min-w-60 flex-1">
+              <label className="label">Add product</label>
+              <select name="productId" required className="input" defaultValue="">
+                <option value="" disabled>Select…</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}) – {p.stock} {p.unit} in stock</option>)}
+              </select>
+            </div>
+            <div className="w-28"><label className="label">Qty</label><input name="quantity" type="number" min={1} defaultValue={1} className="input" /></div>
+            <button className="btn-ghost">＋ Add</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

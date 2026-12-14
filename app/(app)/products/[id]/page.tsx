@@ -13,13 +13,14 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   if (!id) notFound();
   const since = new Date(Date.now() - ANALYSIS_DAYS * 86400000);
-  const [p, cats, sold30, soldAll, entries, recentSales] = await Promise.all([
+  const [p, cats, sold30, soldAll, entries, recentSales, suppliers] = await Promise.all([
     prisma.product.findUnique({ where: { id } }),
     getCategoryTree(),
     prisma.saleItem.aggregate({ where: { productId: id, sale: { createdAt: { gte: since } } }, _sum: { quantity: true } }),
     prisma.saleItem.aggregate({ where: { productId: id }, _sum: { quantity: true, lineTotal: true } }),
     prisma.stockEntry.findMany({ where: { productId: id }, orderBy: { createdAt: "desc" }, take: 8 }),
     prisma.saleItem.findMany({ where: { productId: id }, include: { sale: true }, orderBy: { sale: { createdAt: "desc" } }, take: 8 }),
+    prisma.supplier.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   if (!p) notFound();
   const a = analyse({ stock: p.stock, reorderLevel: p.reorderLevel, leadTimeDays: p.leadTimeDays, soldLast30: sold30._sum.quantity ?? 0 });
@@ -58,7 +59,8 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <ProductForm
           categories={cats}
-          product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice) }}
+          suppliers={suppliers}
+          product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate) }}
         />
         <div className="space-y-4">
           <form action={adjustStock} className="card space-y-2 p-4">

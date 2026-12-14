@@ -1,6 +1,7 @@
 /* Demo data: categories, products, ~3 years of sales and restocks.
  * Run: npm run db:seed   (WARNING: wipes existing data) */
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -85,13 +86,51 @@ const CATALOG: Record<string, Record<string, P[]>> = {
 
 const DAYS = 3 * 365;
 
+// GST % and HSN code per sub-category
+const TAX: Record<string, [number, string]> = {
+  Smartphones: [18, "8517"], "Feature Phones": [18, "8517"], "Android Tablets": [18, "8471"], iPad: [18, "8471"],
+  "Windows Laptops": [18, "8471"], MacBook: [18, "8471"], Chargers: [18, "8504"], Earphones: [18, "8518"],
+  "Covers & Guards": [18, "3926"], Iron: [18, "7214"], Cement: [28, "2523"], "Sand & Bricks": [5, "6901"],
+  Sofa: [18, "9401"], Bed: [18, "9403"], Table: [18, "9403"], Chair: [18, "9401"],
+};
+
+const SUPPLIERS = [
+  { name: "Metro Mobile Distributors", phone: "9876500001", gstin: "29AAACM1234A1Z1", address: "SP Road, Bengaluru", for: ["Mobiles", "Tablets", "Accessories"] },
+  { name: "TechZone IT Supplies", phone: "9876500002", gstin: "29AABCT5678B1Z2", address: "Electronic City, Bengaluru", for: ["Laptops"] },
+  { name: "Sri Balaji Steel & Cement", phone: "9876500003", gstin: "29AADFS9012C1Z3", address: "Peenya Industrial Area, Bengaluru", for: ["Iron", "Cement"] },
+  { name: "City Building Materials", phone: "9876500004", gstin: null, address: "Hosur Road, Bengaluru", for: ["Sand & Bricks"] },
+  { name: "Om Sai Furniture Works", phone: "9876500005", gstin: "29AAGFO3456D1Z4", address: "Mysore Road, Bengaluru", for: ["Furniture"] },
+];
+const SERIAL_CATS = new Set(["Mobiles", "Tablets", "Laptops"]);
+const STAFF = ["Owner", "Ravi Kumar", "Meena S"];
+const imei = () => "35" + Array.from({ length: 13 }, () => between(0, 9)).join("");
+
 async function main() {
   console.log("Clearing data...");
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "SaleItem", "Sale", "StockEntry", "Product", "Category" RESTART IDENTITY CASCADE',
+    'TRUNCATE "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
   );
 
-  type Prod = { id: number; cost: number; sell: number; perDay: number };
+  console.log("Creating settings, users & suppliers...");
+  const settings: Record<string, string> = {
+    shopName: process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot Demo Store",
+    address: "12, MG Road, Bengaluru, Karnataka 560001",
+    phone: "+91 98765 43210",
+    email: "store@example.com",
+    gstin: "29ABCDE1234F1Z5",
+    upiId: "demostore@upi",
+    invoiceFooter: "Thank you for shopping with us!\nGoods once sold will not be taken back. Warranty as per manufacturer.",
+  };
+  for (const [key, value] of Object.entries(settings)) await prisma.setting.create({ data: { key, value } });
+  await prisma.user.create({ data: { name: "Ravi Kumar", email: "staff@shop.com", role: "STAFF", passwordHash: await bcrypt.hash("staff123", 10) } });
+  await prisma.user.create({ data: { name: "Meena S", email: "meena@shop.com", role: "STAFF", passwordHash: await bcrypt.hash("meena123", 10) } });
+  const supplierIdFor = new Map<string, number>();
+  for (const { for: cats, ...sup } of SUPPLIERS) {
+    const created = await prisma.supplier.create({ data: sup });
+    for (const c of cats) supplierIdFor.set(c, created.id);
+  }
+
+  type Prod = { id: number; cost: number; sell: number; perDay: number; gst: number; serial: boolean; supplier: string };
   const prods: Prod[] = [];
   let skuN = 1000;
 
@@ -101,6 +140,8 @@ async function main() {
     for (const [sub, items] of Object.entries(subs)) {
       const cat = await prisma.category.create({ data: { name: sub, parentId: parent.id } });
       for (const [name, brand, unit, cost, sell, perDay, lead] of items) {
+        const [gst, hsn] = TAX[sub] ?? [18, null];
+        const supplierId = supplierIdFor.get(sub) ?? supplierIdFor.get(main) ?? null;
         const p = await prisma.product.create({
           data: {
             name,
@@ -113,9 +154,14 @@ async function main() {
             leadTimeDays: lead,
             reorderLevel: Math.max(2, Math.ceil(perDay * 4)),
             stock: 0,
+            gstRate: gst,
+            hsn,
+            barcode: `890${String(1000000000 + skuN * 7919).slice(-10)}`,
+            supplierId,
           },
         });
-        prods.push({ id: p.id, cost, sell, perDay });
+        const supplier = SUPPLIERS.find((x) => x.for.includes(sub) || x.for.includes(main))!.name;
+        prods.push({ id: p.id, cost, sell, perDay, gst, serial: SERIAL_CATS.has(main), supplier });
       }
     }
   }
@@ -125,8 +171,12 @@ async function main() {
   const modes = ["Cash", "UPI", "UPI", "Card"];
   const now = new Date();
   let inv = 0;
-  const salesBatch: { invoiceNo: string; customerName: string | null; paymentMode: string; total: number; createdAt: Date }[] = [];
-  const itemsBatch: { inv: string; productId: number; quantity: number; unitPrice: number; unitCost: number; lineTotal: number }[] = [];
+  const phones: Record<string, string> = { Ravi: "9845011111", Priya: "9845022222", Amit: "9845033333", Sneha: "9845044444", Rahul: "9845055555", Anjali: "9845066666", Vikram: "9845077777", Pooja: "9845088888", Suresh: "9845099999", Kavya: "9845000000" };
+  type SaleRow = { invoiceNo: string; customerName: string | null; customerPhone: string | null; paymentMode: string; subtotal: number; discount: number; taxTotal: number; total: number; createdBy: string; createdAt: Date };
+  type ItemRow = { inv: string; productId: number; quantity: number; unitPrice: number; unitCost: number; lineTotal: number; gstRate: number; taxAmount: number; serials: string | null };
+  const salesBatch: SaleRow[] = [];
+  const itemsBatch: ItemRow[] = [];
+  const r2 = (n: number) => Math.round(n * 100) / 100;
 
   for (let d = DAYS; d >= 0; d--) {
     const day = new Date(now.getTime() - d * 86400000);
@@ -152,12 +202,21 @@ async function main() {
       t.setUTCHours(between(4, 14), between(0, 59), 0, 0); // 9:30–20:30 IST
       if (t > now) t.setTime(now.getTime() - between(1, 3600) * 1000);
       let total = 0;
+      let tax = 0;
       for (const { p, q } of chunk) {
         const price = Math.round(p.sell * (1 - pick([0, 0, 0, 0.02, 0.05])));
-        total += price * q;
-        itemsBatch.push({ inv: invoiceNo, productId: p.id, quantity: q, unitPrice: price, unitCost: p.cost, lineTotal: price * q });
+        const line = price * q;
+        const taxAmount = r2(line - line / (1 + p.gst / 100));
+        total += line;
+        tax += taxAmount;
+        const serials = p.serial && d < 120 ? Array.from({ length: Math.min(q, 5) }, imei).join(", ") : null;
+        itemsBatch.push({ inv: invoiceNo, productId: p.id, quantity: q, unitPrice: price, unitCost: p.cost, lineTotal: line, gstRate: p.gst, taxAmount, serials });
       }
-      salesBatch.push({ invoiceNo, customerName: pick(names), paymentMode: pick(modes), total, createdAt: t });
+      const customerName = pick(names);
+      salesBatch.push({
+        invoiceNo, customerName, customerPhone: customerName ? phones[customerName] : null, paymentMode: pick(modes),
+        subtotal: total, discount: 0, taxTotal: r2(tax), total, createdBy: pick(STAFF), createdAt: t,
+      });
     }
   }
 
@@ -174,7 +233,6 @@ async function main() {
   console.log("Setting current stock & restock history...");
   // Mix of healthy, low and out-of-stock items so alerts are visible in the demo.
   const daysOfCover = [0, 2, 4, 6, 9, 12, 20, 35, 45, 60, 75, 90];
-  const suppliers = ["Metro Distributors", "Sri Balaji Traders", "Om Sai Enterprises", "City Wholesale"];
   for (const [i, p] of prods.entries()) {
     const cover = daysOfCover[i % daysOfCover.length];
     const stock = Math.max(0, Math.round(p.perDay * cover)) + (cover > 0 && p.perDay < 0.5 ? 1 : 0);
@@ -185,13 +243,33 @@ async function main() {
         productId: p.id,
         quantity: Math.max(1, Math.round(p.perDay * between(25, 40))),
         unitCost: p.cost,
-        supplier: pick(suppliers),
+        supplier: p.supplier,
         createdAt: new Date(now.getTime() - d * 86400000),
       });
     }
     await prisma.stockEntry.createMany({ data: entries });
   }
-  console.log("Done ✔");
+  console.log("Creating purchase orders...");
+  // a received order last month and an open order for two items that are running low
+  const received = prods.slice(0, 3);
+  await prisma.purchaseOrder.create({
+    data: {
+      poNo: "PO-DEMO-0001", supplierId: 1, status: "RECEIVED", note: "Monthly mobile restock",
+      createdAt: new Date(now.getTime() - 25 * 86400000), orderedAt: new Date(now.getTime() - 24 * 86400000), receivedAt: new Date(now.getTime() - 20 * 86400000),
+      items: { create: received.map((p) => ({ productId: p.id, quantity: Math.max(2, Math.round(p.perDay * 20)), unitCost: p.cost })) },
+    },
+  });
+  const furniture = await prisma.product.findMany({ where: { supplierId: 5, stock: { lte: 3 } }, take: 2 });
+  if (furniture.length) {
+    await prisma.purchaseOrder.create({
+      data: {
+        poNo: "PO-DEMO-0002", supplierId: 5, status: "ORDERED", note: "Urgent – showroom running low",
+        createdAt: new Date(now.getTime() - 2 * 86400000), orderedAt: new Date(now.getTime() - 2 * 86400000),
+        items: { create: furniture.map((p) => ({ productId: p.id, quantity: 5, unitCost: p.costPrice })) },
+      },
+    });
+  }
+  console.log("Done ✔  Logins: owner from .env (ADMIN_EMAIL/ADMIN_PASSWORD), staff@shop.com / staff123");
 }
 
 main()

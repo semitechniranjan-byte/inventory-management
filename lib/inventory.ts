@@ -31,6 +31,8 @@ export type ProductInsight = {
   stockoutDate: Date | null;
   orderByDate: Date | null;
   suggestedOrderQty: number;
+  /** quantity on open (draft or ordered) purchase orders */
+  onOrder: number;
   status: StockStatus;
 };
 
@@ -65,7 +67,7 @@ export function analyse(p: {
 
 export async function getProductInsights(opts: { includeInactive?: boolean } = {}): Promise<ProductInsight[]> {
   const since = new Date(Date.now() - ANALYSIS_DAYS * DAY);
-  const [products, sold] = await Promise.all([
+  const [products, sold, open] = await Promise.all([
     prisma.product.findMany({
       where: opts.includeInactive ? {} : { active: true },
       include: { category: { include: { parent: true } } },
@@ -76,12 +78,19 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
       WHERE s."createdAt" >= ${since}
       GROUP BY si."productId"`,
+    prisma.$queryRaw<{ productId: number; qty: bigint }[]>`
+      SELECT i."productId", SUM(i.quantity)::bigint AS qty
+      FROM "PurchaseOrderItem" i JOIN "PurchaseOrder" o ON o.id = i."orderId"
+      WHERE o.status IN ('DRAFT', 'ORDERED')
+      GROUP BY i."productId"`,
   ]);
+  const openMap = new Map(open.map((r) => [r.productId, Number(r.qty)]));
   const soldMap = new Map(sold.map((r) => [r.productId, Number(r.qty)]));
 
   return products.map((p) => {
     const soldLast30 = soldMap.get(p.id) ?? 0;
     const a = analyse({ stock: p.stock, reorderLevel: p.reorderLevel, leadTimeDays: p.leadTimeDays, soldLast30 });
+    const onOrder = openMap.get(p.id) ?? 0;
     return {
       id: p.id,
       name: p.name,
@@ -98,6 +107,8 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       mainCategoryName: p.category.parent?.name ?? p.category.name,
       soldLast30,
       ...a,
+      onOrder,
+      suggestedOrderQty: Math.max(a.suggestedOrderQty - onOrder, 0),
     };
   });
 }

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { createSale } from "@/app/actions/sales";
 import { money } from "@/lib/format";
 
-type Prod = { id: number; name: string; sku: string; brand: string | null; unit: string; stock: number; sellPrice: number; category: string };
-type Line = { productId: number; quantity: number; unitPrice: number };
+type Prod = { id: number; name: string; sku: string; barcode: string | null; brand: string | null; unit: string; stock: number; sellPrice: number; gstRate: number; category: string; serialTracked: boolean };
+type Line = { productId: number; quantity: number; unitPrice: number; serials: string };
 
 export default function SaleForm({ products }: { products: Prod[] }) {
   const router = useRouter();
@@ -15,6 +15,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMode, setPaymentMode] = useState("Cash");
+  const [discount, setDiscount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -22,26 +23,33 @@ export default function SaleForm({ products }: { products: Prod[] }) {
   const results = useMemo(() => {
     const s = q.toLowerCase().trim();
     if (!s) return [];
-    return products.filter((p) => `${p.name} ${p.sku} ${p.brand ?? ""} ${p.category}`.toLowerCase().includes(s)).slice(0, 8);
+    return products.filter((p) => `${p.name} ${p.sku} ${p.barcode ?? ""} ${p.brand ?? ""} ${p.category}`.toLowerCase().includes(s)).slice(0, 8);
   }, [q, products]);
 
   const add = (p: Prod) => {
     setLines((ls) => {
       const ex = ls.find((l) => l.productId === p.id);
       if (ex) return ls.map((l) => (l.productId === p.id ? { ...l, quantity: Math.min(l.quantity + 1, p.stock) } : l));
-      return [...ls, { productId: p.id, quantity: 1, unitPrice: p.sellPrice }];
+      return [...ls, { productId: p.id, quantity: 1, unitPrice: p.sellPrice, serials: "" }];
     });
     setQ("");
   };
   const update = (id: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.productId === id ? { ...l, ...patch } : l)));
   const remove = (id: number) => setLines((ls) => ls.filter((l) => l.productId !== id));
-  const total = lines.reduce((a, l) => a + l.quantity * l.unitPrice, 0);
+  const gross = lines.reduce((a, l) => a + l.quantity * l.unitPrice, 0);
+  const disc = Math.min(Math.max(0, discount || 0), gross);
+  const total = gross - disc;
+  const gst = lines.reduce((a, l) => {
+    const p = byId.get(l.productId)!;
+    const lt = gross ? l.quantity * l.unitPrice * (1 - disc / gross) : 0;
+    return a + (lt - lt / (1 + p.gstRate / 100));
+  }, 0);
   const overStock = lines.some((l) => l.quantity > (byId.get(l.productId)?.stock ?? 0));
 
   const submit = () => {
     setError(null);
     start(async () => {
-      const r = await createSale({ customerName, customerPhone, paymentMode, items: lines });
+      const r = await createSale({ customerName, customerPhone, paymentMode, discount: disc, items: lines });
       if (r.error) setError(r.error);
       else router.push(`/sales/${r.id}?new=1`);
     });
@@ -57,9 +65,16 @@ export default function SaleForm({ products }: { products: Prod[] }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && results[0] && results[0].stock > 0) { e.preventDefault(); add(results[0]); }
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              // barcode scanners type the code and press Enter – match it exactly first
+              const code = q.trim().toLowerCase();
+              const exact = products.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code);
+              const hit = exact ?? results[0];
+              if (hit && hit.stock > 0) add(hit);
+              else if (hit) setError(`${hit.name} is out of stock`);
             }}
-            placeholder="Start typing… e.g. iphone, cement, sofa"
+            placeholder="Type or scan barcode… e.g. iphone, cement, sofa"
             className="input"
           />
           {results.length > 0 && (
@@ -98,7 +113,18 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                 const over = l.quantity > p.stock;
                 return (
                   <tr key={l.productId}>
-                    <td className="td"><div className="font-medium">{p.name}</div><div className={`text-xs ${over ? "text-[#b42324]" : "text-ink-2"}`}>{p.stock} {p.unit} available</div></td>
+                    <td className="td">
+                      <div className="font-medium">{p.name}</div>
+                      <div className={`text-xs ${over ? "text-[#b42324]" : "text-ink-2"}`}>{p.stock} {p.unit} available · GST {p.gstRate}%</div>
+                      {p.serialTracked && (
+                        <input
+                          value={l.serials}
+                          onChange={(e) => update(l.productId, { serials: e.target.value })}
+                          placeholder={l.quantity > 1 ? "IMEI / serial nos, comma separated (optional)" : "IMEI / serial no. (optional)"}
+                          className="input mt-1.5 py-1 text-xs"
+                        />
+                      )}
+                    </td>
                     <td className="td"><input type="number" min={1} max={p.stock} value={l.quantity} onChange={(e) => update(l.productId, { quantity: Math.max(0, Number(e.target.value)) })} className={`input ${over ? "border-red-400" : ""}`} /></td>
                     <td className="td"><input type="number" min={0} step="0.01" value={l.unitPrice} onChange={(e) => update(l.productId, { unitPrice: Number(e.target.value) })} className="input" /></td>
                     <td className="td tabular text-right font-medium">{money(l.quantity * l.unitPrice)}</td>
@@ -124,9 +150,15 @@ export default function SaleForm({ products }: { products: Prod[] }) {
             ))}
           </div>
         </div>
-        <div className="flex items-baseline justify-between border-t border-black/10 pt-3">
-          <span className="text-sm text-ink-2">{lines.reduce((a, l) => a + l.quantity, 0)} items</span>
-          <span className="tabular text-2xl font-semibold">{money(total)}</span>
+        <div>
+          <label className="label">Discount on bill (₹)</label>
+          <input type="number" min={0} value={discount || ""} onChange={(e) => setDiscount(Number(e.target.value))} className="input" placeholder="0" />
+        </div>
+        <div className="tabular space-y-1 border-t border-black/10 pt-3 text-sm">
+          <div className="flex justify-between text-ink-2"><span>{lines.reduce((a, l) => a + l.quantity, 0)} items</span><span>{money(gross)}</span></div>
+          {disc > 0 && <div className="flex justify-between text-ink-2"><span>Discount</span><span>−{money(disc)}</span></div>}
+          <div className="flex justify-between text-ink-2"><span>Incl. GST</span><span>{money(gst)}</span></div>
+          <div className="flex items-baseline justify-between pt-1"><span className="font-medium">Total</span><span className="text-2xl font-semibold">{money(total)}</span></div>
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {overStock && <p className="text-xs text-[#b42324]">Some quantities are more than available stock.</p>}

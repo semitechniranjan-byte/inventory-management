@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/session";
 
 export type StockState = { error?: string; ok?: string } | null;
 
@@ -32,6 +33,7 @@ export async function addStock(_: StockState, form: FormData): Promise<StockStat
 }
 
 export async function adjustStock(form: FormData) {
+  await requireAdmin();
   const id = Number(form.get("id"));
   const stock = Math.max(0, Math.floor(Number(form.get("stock"))));
   if (Number.isFinite(stock)) await prisma.product.update({ where: { id }, data: { stock } });

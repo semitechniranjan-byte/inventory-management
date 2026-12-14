@@ -1,0 +1,71 @@
+import Link from "next/link";
+import POStatus from "@/components/POStatus";
+import { PageHeader } from "@/components/ui";
+import { createEmptyPO, createPOsFromAlerts } from "@/app/actions/purchase-orders";
+import { prisma } from "@/lib/prisma";
+import { date, money, num } from "@/lib/format";
+
+export default async function PurchaseOrders({ searchParams }: { searchParams: Promise<{ msg?: string; status?: string }> }) {
+  const sp = await searchParams;
+  const [orders, suppliers] = await Promise.all([
+    prisma.purchaseOrder.findMany({
+      where: sp.status ? { status: sp.status } : {},
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: { supplier: true, items: true },
+    }),
+    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+  ]);
+  const created = sp.msg?.startsWith("created") ? Number(sp.msg.slice(7)) : 0;
+  return (
+    <>
+      <PageHeader
+        title="Purchase orders"
+        subtitle="Order stock from suppliers. Receiving an order adds it to stock automatically."
+        actions={
+          <form action={createPOsFromAlerts}>
+            <button className="btn-primary">⚡ Create from re-order alerts</button>
+          </form>
+        }
+      />
+      {created > 0 && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-[#006c10]">✓ Created {created} draft purchase order{created > 1 ? "s" : ""} – one per supplier. Review and send them below.</div>}
+      {sp.msg === "nothing" && <div className="mb-4 rounded-lg border border-black/10 bg-white px-4 py-3 text-sm">Nothing to order – every alert item is already on an open purchase order.</div>}
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {["", "DRAFT", "ORDERED", "RECEIVED", "CANCELLED"].map((s) => (
+          <Link key={s} href={s ? `/purchase-orders?status=${s}` : "/purchase-orders"} className={`rounded-full border px-3 py-1 text-xs ${(sp.status ?? "") === s ? "border-brand bg-brand/10 text-[#1757ac]" : "border-black/10 bg-white text-ink-2"}`}>
+            {s ? s[0] + s.slice(1).toLowerCase() : "All"}
+          </Link>
+        ))}
+        <form action={createEmptyPO} className="ml-auto flex gap-2">
+          <select name="supplierId" className="input py-1.5" defaultValue="">
+            <option value="">No supplier</option>
+            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <button className="btn-ghost whitespace-nowrap">＋ Blank order</button>
+        </form>
+      </div>
+
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[640px]">
+          <thead className="border-b border-black/5 bg-slate-50">
+            <tr><th className="th">PO no.</th><th className="th">Supplier</th><th className="th">Created</th><th className="th text-right">Items</th><th className="th text-right">Value</th><th className="th">Status</th></tr>
+          </thead>
+          <tbody className="divide-y divide-black/5">
+            {orders.map((o) => (
+              <tr key={o.id} className="hover:bg-slate-50">
+                <td className="td"><Link href={`/purchase-orders/${o.id}`} className="font-medium text-brand hover:underline">{o.poNo}</Link></td>
+                <td className="td">{o.supplier?.name ?? <span className="text-ink-2">—</span>}</td>
+                <td className="td text-ink-2">{date(o.createdAt)}</td>
+                <td className="td tabular text-right">{num(o.items.length)}</td>
+                <td className="td tabular text-right">{money(o.items.reduce((a, i) => a + i.quantity * Number(i.unitCost), 0))}</td>
+                <td className="td"><POStatus status={o.status} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!orders.length && <p className="p-8 text-center text-sm text-ink-2">No purchase orders yet. Click “Create from re-order alerts”.</p>}
+      </div>
+    </>
+  );
+}

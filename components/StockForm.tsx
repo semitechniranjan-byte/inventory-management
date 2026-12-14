@@ -5,7 +5,7 @@ import { addStock } from "@/app/actions/stock";
 
 type Prod = { id: number; name: string; sku: string; stock: number; unit: string; costPrice: number };
 
-export default function StockForm({ products, selected, suggestedQty }: { products: Prod[]; selected?: number; suggestedQty?: number }) {
+export default function StockForm({ products, suppliers, selected, suggestedQty }: { products: Prod[]; suppliers: string[]; selected?: number; suggestedQty?: number }) {
   const [state, action, pending] = useActionState(addStock, null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
@@ -23,7 +23,8 @@ export default function StockForm({ products, selected, suggestedQty }: { produc
         <div><label className="label">Quantity received *</label><input name="quantity" type="number" min={1} required defaultValue={suggestedQty} className="input" /></div>
         <div><label className="label">Cost per unit</label><input name="unitCost" type="number" min={0} step="0.01" placeholder="Same as before" className="input" /></div>
       </div>
-      <div><label className="label">Supplier</label><input name="supplier" className="input" placeholder="Optional" /></div>
+      <div><label className="label">Supplier</label><input name="supplier" list="supplier-list" className="input" placeholder="Optional" />
+        <datalist id="supplier-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
       <div><label className="label">Note / bill no.</label><input name="note" className="input" placeholder="Optional" /></div>
       <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="updateCost" /> Update product cost price to this cost</label>
       {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}

@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAlerts, STATUS_META, type StockStatus } from "@/lib/inventory";
+import { createPOsFromAlerts } from "@/app/actions/purchase-orders";
+import { getSession } from "@/lib/session";
 import { date, money, num } from "@/lib/format";
 
 export default async function Alerts() {
-  const alerts = await getAlerts();
+  const [alerts, session] = await Promise.all([getAlerts(), getSession()]);
+  const isAdmin = session?.role === "ADMIN";
+  const toOrder = alerts.filter((a) => a.onOrder === 0).length;
   const counts = alerts.reduce((a, p) => ({ ...a, [p.status]: (a[p.status] ?? 0) + 1 }), {} as Record<StockStatus, number>);
   const orderValue = alerts.reduce((a, p) => a + p.suggestedOrderQty * p.costPrice, 0);
 
@@ -13,6 +17,15 @@ export default async function Alerts() {
       <PageHeader
         title="Re-order alerts"
         subtitle="Products to purchase before they run out – calculated from the last 30 days of sales and each supplier's delivery time"
+        actions={
+          isAdmin && toOrder > 0 ? (
+            <form action={createPOsFromAlerts}>
+              <button className="btn-primary">⚡ Create purchase orders ({toOrder} items)</button>
+            </form>
+          ) : isAdmin ? (
+            <Link href="/purchase-orders" className="btn-ghost">📋 Purchase orders</Link>
+          ) : undefined
+        }
       />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {(["out", "reorder", "soon"] as StockStatus[]).map((s) => (
@@ -30,7 +43,7 @@ export default async function Alerts() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[900px]">
+        <table className="w-full min-w-[980px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr>
               <th className="th">Product</th>
@@ -39,6 +52,7 @@ export default async function Alerts() {
               <th className="th text-right">Sells / day</th>
               <th className="th">Runs out</th>
               <th className="th">Order by</th>
+              <th className="th text-right">On order</th>
               <th className="th text-right">Suggested qty</th>
               <th className="th">Status</th>
               <th className="th" />
@@ -48,7 +62,7 @@ export default async function Alerts() {
             {alerts.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
-                  <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
+                  {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
                   <div className="text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName} · delivery {p.leadTimeDays}d</div>
                 </td>
                 <td className="td tabular text-right font-semibold">{num(p.stock)} <span className="text-xs font-normal text-ink-2">{p.unit}</span></td>
@@ -56,6 +70,7 @@ export default async function Alerts() {
                 <td className="td tabular text-right">{p.avgDailySales.toFixed(1)}</td>
                 <td className="td text-sm">{p.stock === 0 ? <b className="text-[#b42324]">Already out</b> : p.stockoutDate ? `${date(p.stockoutDate)} (~${Math.max(1, Math.round(p.daysLeft!))}d)` : "—"}</td>
                 <td className="td text-sm">{p.orderByDate ? (p.orderByDate.getTime() - Date.now() < 86400000 ? <b>Today</b> : date(p.orderByDate)) : <b>Today</b>}</td>
+                <td className="td tabular text-right">{p.onOrder ? <Link href={isAdmin ? "/purchase-orders" : "/alerts"} className="text-[#1757ac] hover:underline">📤 {num(p.onOrder)}</Link> : <span className="text-ink-2">—</span>}</td>
                 <td className="td tabular text-right font-semibold">{num(p.suggestedOrderQty)}</td>
                 <td className="td"><StatusBadge status={p.status} /></td>
                 <td className="td"><Link href={`/stock?product=${p.id}`} className="btn-ghost px-2.5 py-1 text-xs">Receive</Link></td>

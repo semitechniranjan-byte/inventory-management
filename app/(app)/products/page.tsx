@@ -3,13 +3,15 @@ import { PageHeader, StatusBadge } from "@/components/ui";
 import { getCategoryTree } from "@/lib/categories";
 import { getProductInsights, STATUS_META, type StockStatus } from "@/lib/inventory";
 import { money, num } from "@/lib/format";
+import { getSession } from "@/lib/session";
 
 type SP = { q?: string; cat?: string; status?: string; archived?: string };
 
 export default async function Products({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const showArchived = sp.archived === "1";
-  const [all, cats] = await Promise.all([getProductInsights({ includeInactive: showArchived }), getCategoryTree()]);
+  const [all, cats, session] = await Promise.all([getProductInsights({ includeInactive: showArchived }), getCategoryTree(), getSession()]);
+  const isAdmin = session?.role === "ADMIN";
 
   const q = (sp.q || "").toLowerCase().trim();
   const catId = Number(sp.cat || 0);
@@ -30,7 +32,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
       <PageHeader
         title="Products"
         subtitle={`${list.length} of ${all.length} items`}
-        actions={<Link href="/products/new" className="btn-primary">＋ Add product</Link>}
+        actions={isAdmin ? <><a href="/api/export/products" className="btn-ghost">⬇ Export stock</a><Link href="/products/new" className="btn-primary">＋ Add product</Link></> : undefined}
       />
       <form className="card mb-4 flex flex-wrap items-end gap-3 p-3">
         <div className="min-w-48 flex-1">
@@ -79,7 +81,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
             {list.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
-                  <Link href={`/products/${p.id}`} className="font-medium hover:text-brand hover:underline">{p.name}</Link>
+                  {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:text-brand hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
                   <div className="text-xs text-ink-2">{p.sku}{p.brand ? ` · ${p.brand}` : ""}</div>
                 </td>
                 <td className="td text-xs"><span className="text-ink-2">{p.mainCategoryName} ›</span> {p.categoryName}</td>

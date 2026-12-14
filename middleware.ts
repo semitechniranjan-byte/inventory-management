@@ -1,11 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { SESSION_COOKIE, staffCanOpen, verifySessionToken } from "@/lib/auth";
 
 export async function middleware(req: NextRequest) {
   const session = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
-  const isLogin = req.nextUrl.pathname === "/login";
-  if (!session && !isLogin) return NextResponse.redirect(new URL("/login", req.url));
-  if (session && isLogin) return NextResponse.redirect(new URL("/", req.url));
+  const path = req.nextUrl.pathname;
+  const isLogin = path === "/login";
+  if (!session && !isLogin) {
+    if (path.startsWith("/api/")) return new NextResponse("Unauthorized", { status: 401 });
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+  if (session && isLogin) return NextResponse.redirect(new URL(session.role === "STAFF" ? "/sales/new" : "/", req.url));
+  if (session?.role === "STAFF" && !path.startsWith("/api/") && !staffCanOpen(path)) {
+    return NextResponse.redirect(new URL("/sales/new", req.url));
+  }
+  if (session?.role === "STAFF" && path.startsWith("/api/")) return new NextResponse("Forbidden", { status: 403 });
   return NextResponse.next();
 }
 

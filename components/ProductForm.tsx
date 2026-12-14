@@ -8,11 +8,13 @@ type Cat = { id: number; name: string; children: { id: number; name: string }[] 
 type P = {
   id: number; name: string; sku: string; brand: string | null; categoryId: number; unit: string;
   costPrice: number; sellPrice: number; stock: number; reorderLevel: number; leadTimeDays: number;
+  gstRate: number; hsn: string | null; barcode: string | null; supplierId: number | null;
 };
+type Sup = { id: number; name: string };
 
 const UNITS = ["pcs", "bag", "kg", "ton", "box", "set", "litre", "metre", "1000 pcs"];
 
-export default function ProductForm({ categories, product, suggestedSku }: { categories: Cat[]; product?: P; suggestedSku?: string }) {
+export default function ProductForm({ categories, suppliers, product, suggestedSku }: { categories: Cat[]; suppliers: Sup[]; product?: P; suggestedSku?: string }) {
   const [state, action, pending] = useActionState(saveProduct, null);
   const p = product;
   return (
@@ -55,12 +57,35 @@ export default function ProductForm({ categories, product, suggestedSku }: { cat
           </select>
         </div>
         <div>
+          <label className="label">Barcode (scan or type)</label>
+          <input name="barcode" defaultValue={p?.barcode ?? ""} className="input" placeholder="Optional – scan with barcode gun" />
+        </div>
+        <div>
+          <label className="label">HSN code</label>
+          <input name="hsn" defaultValue={p?.hsn ?? ""} className="input" placeholder="e.g. 8517 (mobiles), 2523 (cement)" />
+        </div>
+        <div>
           <label className="label">Cost price (purchase) *</label>
           <input name="costPrice" type="number" step="0.01" min="0" required defaultValue={p?.costPrice} className="input" />
         </div>
         <div>
           <label className="label">Selling price *</label>
           <input name="sellPrice" type="number" step="0.01" min="0" required defaultValue={p?.sellPrice} className="input" />
+          <p className="mt-1 text-xs text-ink-2">Including GST</p>
+        </div>
+        <div>
+          <label className="label">GST rate</label>
+          <select name="gstRate" defaultValue={String(p?.gstRate ?? 18)} className="input">
+            {[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">Default supplier</label>
+          <select name="supplierId" defaultValue={p?.supplierId ?? ""} className="input">
+            <option value="">— None —</option>
+            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-ink-2">Used when creating purchase orders from alerts</p>
         </div>
       </div>
 

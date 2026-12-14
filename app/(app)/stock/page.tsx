@@ -8,9 +8,10 @@ import { dateTime, money, num } from "@/lib/format";
 export default async function Stock({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
   const sp = await searchParams;
   const selected = Number(sp.product || 0) || undefined;
-  const [insights, entries] = await Promise.all([
+  const [insights, entries, suppliers] = await Promise.all([
     getProductInsights(),
     prisma.stockEntry.findMany({ orderBy: { createdAt: "desc" }, take: 40, include: { product: true } }),
+    prisma.supplier.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
   ]);
   const sel = insights.find((p) => p.id === selected);
   return (
@@ -21,6 +22,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
           <StockForm
             key={selected ?? 0}
             products={insights.map((p) => ({ id: p.id, name: p.name, sku: p.sku, stock: p.stock, unit: p.unit, costPrice: p.costPrice }))}
+            suppliers={suppliers.map((s) => s.name)}
             selected={selected}
             suggestedQty={sel && sel.status !== "ok" ? sel.suggestedOrderQty : undefined}
           />

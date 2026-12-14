@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/session";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -16,6 +17,10 @@ const schema = z.object({
   stock: z.coerce.number().int().min(0).optional(),
   reorderLevel: z.coerce.number().int().min(0),
   leadTimeDays: z.coerce.number().int().min(0).max(365),
+  gstRate: z.coerce.number().min(0).max(28),
+  hsn: z.string().trim().optional(),
+  barcode: z.string().trim().optional(),
+  supplierId: z.coerce.number().int().optional(),
 });
 
 export type FormState = { error?: string } | null;
@@ -28,11 +33,12 @@ function parse(form: FormData) {
 }
 
 export async function saveProduct(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
   const id = Number(form.get("id") || 0);
   const r = parse(form);
   if ("error" in r) return { error: r.error };
-  const { stock, brand, ...rest } = r.data;
-  const data = { ...rest, brand: brand || null };
+  const { stock, brand, hsn, barcode, supplierId, ...rest } = r.data;
+  const data = { ...rest, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null };
   try {
     if (id) {
       await prisma.product.update({ where: { id }, data });
@@ -45,7 +51,7 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
       });
     }
   } catch (e: unknown) {
-    if (typeof e === "object" && e && "code" in e && e.code === "P2002") return { error: "That SKU is already used by another product" };
+    if (typeof e === "object" && e && "code" in e && e.code === "P2002") return { error: "That SKU or barcode is already used by another product" };
     throw e;
   }
   revalidatePath("/", "layout");
@@ -53,6 +59,7 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
 }
 
 export async function deleteProduct(form: FormData) {
+  await requireAdmin();
   const id = Number(form.get("id"));
   const sold = await prisma.saleItem.count({ where: { productId: id } });
   if (sold > 0) {
@@ -66,6 +73,7 @@ export async function deleteProduct(form: FormData) {
 }
 
 export async function restoreProduct(form: FormData) {
+  await requireAdmin();
   await prisma.product.update({ where: { id: Number(form.get("id")) }, data: { active: true } });
   revalidatePath("/", "layout");
 }
