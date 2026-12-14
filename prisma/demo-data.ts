@@ -59,7 +59,6 @@ const CATALOG: Record<string, Record<string, P[]>> = {
   },
 };
 
-const DAYS = 3 * 365;
 
 // GST % and HSN code per sub-category
 const TAX: Record<string, [number, string]> = {
@@ -72,9 +71,10 @@ const SUPPLIERS = [
   { name: "Om Sai Furniture Works", phone: "9876500003", gstin: "29AAGFO3456D1Z4", address: "Mysore Road, Bengaluru", for: ["Sofa", "Bed"] },
   { name: "Royal Wood Crafts", phone: "9876500004", gstin: null, address: "Hosur Road, Bengaluru", for: ["Table", "Chair"] },
 ];
-const SERIAL_CATS = new Set<string>(); // no serial numbers in this demo
 const STAFF = ["Owner", "Ravi Kumar", "Meena S"];
-const serialNo = () => "SN" + Array.from({ length: 10 }, () => between(0, 9)).join("");
+
+/** Bump when the demo data changes; deploys with SEED_DEMO_DATA=true then reload it. */
+export const DEMO_VERSION = "small-1";
 
 export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = console.log) {
   s = 42; // same demo data every time
@@ -85,6 +85,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
 
   log("Creating settings, users & suppliers...");
   const settings: Record<string, string> = {
+    demoVersion: DEMO_VERSION,
     shopName: process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot Building & Furniture",
     address: "12, MG Road, Bengaluru, Karnataka 560001",
     phone: "+91 98765 43210",
@@ -108,10 +109,12 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
 
   log("Creating categories & products...");
   for (const [main, subs] of Object.entries(CATALOG)) {
+    // Keep the demo small: 3 items per construction type, 2 per furniture type (14 products).
+    const perSub = main === "Construction" ? 3 : 2;
     const parent = await prisma.category.create({ data: { name: main } });
     for (const [sub, items] of Object.entries(subs)) {
       const cat = await prisma.category.create({ data: { name: sub, parentId: parent.id } });
-      for (const [name, brand, unit, cost, sell, perDay, lead] of items) {
+      for (const [name, brand, unit, cost, sell, perDay, lead] of items.slice(0, perSub)) {
         const [gst, hsn] = TAX[sub] ?? [18, null];
         const supplierId = supplierIdFor.get(sub) ?? supplierIdFor.get(main) ?? null;
         const p = await prisma.product.create({
@@ -133,7 +136,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
           },
         });
         const supplier = SUPPLIERS.find((x) => x.for.includes(sub) || x.for.includes(main))!.name;
-        prods.push({ id: p.id, cost, sell, perDay, gst, serial: SERIAL_CATS.has(main), supplier });
+        prods.push({ id: p.id, cost, sell, perDay, gst, serial: false, supplier });
       }
     }
   }
@@ -150,25 +153,17 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   const itemsBatch: ItemRow[] = [];
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
-  for (let d = DAYS; d >= 0; d--) {
+  // 15 bills over the last month (3 of them today) so every page has a short, readable list.
+  const BILL_DAYS = [0, 0, 0, 1, 2, 3, 5, 7, 9, 12, 15, 18, 22, 26, 29];
+  for (const d of BILL_DAYS.slice().reverse()) {
     const day = new Date(now.getTime() - d * 86400000);
-    const growth = 0.55 + 0.45 * (1 - d / DAYS); // business grows over time
-    const season = 1 + 0.2 * Math.sin((day.getMonth() / 12) * 2 * Math.PI + 1.5); // festive bump
-    const weekend = day.getDay() === 0 ? 0.6 : day.getDay() === 6 ? 1.25 : 1;
-    const factor = growth * season * weekend;
-    // each product sells ~perDay units on average, grouped into invoices
-    const lines: { p: Prod; q: number }[] = [];
-    for (const p of prods) {
-      const expected = p.perDay * factor;
-      let q = 0;
-      if (expected >= 1) q = Math.round(expected * (0.5 + rnd()));
-      else if (rnd() < expected) q = 1;
-      if (q > 0) lines.push({ p, q });
+    const n = between(1, 2);
+    const chunk: { p: Prod; q: number }[] = [];
+    for (let k = 0; k < n; k++) {
+      const p = pick(prods.filter((x) => !chunk.some((c) => c.p.id === x.id)));
+      chunk.push({ p, q: Math.max(1, Math.round(p.perDay * between(1, 3))) });
     }
-    // split lines into invoices of 1-3 lines
-    while (lines.length) {
-      const n = Math.min(lines.length, between(1, 3));
-      const chunk = lines.splice(Math.floor(rnd() * lines.length), 1).concat(lines.splice(0, n - 1));
+    {
       const invoiceNo = `INV-${String(++inv).padStart(6, "0")}`;
       const t = new Date(day);
       t.setUTCHours(between(4, 14), between(0, 59), 0, 0); // 9:30–20:30 IST
@@ -181,8 +176,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
         const taxAmount = r2(line - line / (1 + p.gst / 100));
         total += line;
         tax += taxAmount;
-        const serials = p.serial && d < 120 ? Array.from({ length: Math.min(q, 5) }, serialNo).join(", ") : null;
-        itemsBatch.push({ inv: invoiceNo, productId: p.id, quantity: q, unitPrice: price, unitCost: p.cost, lineTotal: line, gstRate: p.gst, taxAmount, serials });
+        itemsBatch.push({ inv: invoiceNo, productId: p.id, quantity: q, unitPrice: price, unitCost: p.cost, lineTotal: line, gstRate: p.gst, taxAmount, serials: null });
       }
       const customerName = pick(names);
       salesBatch.push({
@@ -209,16 +203,13 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
     const cover = daysOfCover[i % daysOfCover.length];
     const stock = Math.max(0, Math.round(p.perDay * cover)) + (cover > 0 && p.perDay < 0.5 ? 1 : 0);
     await prisma.product.update({ where: { id: p.id }, data: { stock } });
-    const entries = [];
-    for (let d = DAYS; d > 0; d -= between(20, 45)) {
-      entries.push({
-        productId: p.id,
-        quantity: Math.max(1, Math.round(p.perDay * between(25, 40))),
-        unitCost: p.cost,
-        supplier: p.supplier,
-        createdAt: new Date(now.getTime() - d * 86400000),
-      });
-    }
+    const entries = [{
+      productId: p.id,
+      quantity: Math.max(1, Math.round(p.perDay * between(25, 40))),
+      unitCost: p.cost,
+      supplier: p.supplier,
+      createdAt: new Date(now.getTime() - between(1, 40) * 86400000),
+    }];
     await prisma.stockEntry.createMany({ data: entries });
   }
   log("Creating purchase orders...");
