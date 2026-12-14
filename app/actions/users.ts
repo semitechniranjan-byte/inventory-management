@@ -42,3 +42,12 @@ export async function deleteUser(form: FormData) {
   await prisma.user.delete({ where: { id: Number(form.get("id")) } });
   revalidatePath("/users");
 }
+
+export async function updateUser(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  const name = String(form.get("name") || "").trim();
+  const role = form.get("role") === "ADMIN" ? "ADMIN" : "STAFF";
+  if (name) await prisma.user.update({ where: { id }, data: { name, role } });
+  revalidatePath("/users");
+}

@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireSession } from "@/lib/session";
+import { refreshData } from "@/lib/cache";
 
 export type SaleInput = {
   customerName?: string;
@@ -76,7 +76,7 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
         },
       });
     });
-    revalidatePath("/", "layout");
+    refreshData();
     return { id: sale.id };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not save sale" };
@@ -93,6 +93,22 @@ export async function deleteSale(form: FormData) {
     }
     await tx.sale.delete({ where: { id } });
   });
-  revalidatePath("/", "layout");
+  refreshData();
   redirect("/sales");
+}
+
+/** Correct the customer / payment details of a bill (items stay the same). */
+export async function updateSaleDetails(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  await prisma.sale.update({
+    where: { id },
+    data: {
+      customerName: String(form.get("customerName") || "").trim() || null,
+      customerPhone: String(form.get("customerPhone") || "").replace(/[^\d+]/g, "") || null,
+      paymentMode: String(form.get("paymentMode") || "Cash"),
+    },
+  });
+  refreshData();
+  redirect(`/sales/${id}?saved=1`);
 }

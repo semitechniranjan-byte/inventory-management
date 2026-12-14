@@ -1,11 +1,14 @@
+import { ClipboardList, Send, Zap } from "lucide-react";
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAlerts, STATUS_META, type StockStatus } from "@/lib/inventory";
 import { createPOsFromAlerts } from "@/app/actions/purchase-orders";
 import { getSession } from "@/lib/session";
 import { date, money, num } from "@/lib/format";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-export default async function Alerts() {
+export default async function Alerts({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = pageNumber((await searchParams).page);
   const [alerts, session] = await Promise.all([getAlerts(), getSession()]);
   const isAdmin = session?.role === "ADMIN";
   const toOrder = alerts.filter((a) => a.onOrder === 0).length;
@@ -20,10 +23,10 @@ export default async function Alerts() {
         actions={
           isAdmin && toOrder > 0 ? (
             <form action={createPOsFromAlerts}>
-              <button className="btn-primary">⚡ Create purchase orders ({toOrder} items)</button>
+              <button className="btn-primary"><Zap className="h-4 w-4" /> Create purchase orders ({toOrder} items)</button>
             </form>
           ) : isAdmin ? (
-            <Link href="/purchase-orders" className="btn-ghost">📋 Purchase orders</Link>
+            <Link href="/purchase-orders" className="btn-ghost"><ClipboardList className="h-4 w-4" /> Purchase orders</Link>
           ) : undefined
         }
       />
@@ -43,7 +46,7 @@ export default async function Alerts() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[980px]">
+        <table className="m-hide-3 m-hide-4 m-hide-6 m-hide-7 w-full md:min-w-[980px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr>
               <th className="th">Product</th>
@@ -59,7 +62,7 @@ export default async function Alerts() {
             </tr>
           </thead>
           <tbody className="divide-y divide-black/5">
-            {alerts.map((p) => (
+            {alerts.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
@@ -70,7 +73,7 @@ export default async function Alerts() {
                 <td className="td tabular text-right">{p.avgDailySales.toFixed(1)}</td>
                 <td className="td text-sm">{p.stock === 0 ? <b className="text-[#b42324]">Already out</b> : p.stockoutDate ? `${date(p.stockoutDate)} (~${Math.max(1, Math.round(p.daysLeft!))}d)` : "—"}</td>
                 <td className="td text-sm">{p.orderByDate ? (p.orderByDate.getTime() - Date.now() < 86400000 ? <b>Today</b> : date(p.orderByDate)) : <b>Today</b>}</td>
-                <td className="td tabular text-right">{p.onOrder ? <Link href={isAdmin ? "/purchase-orders" : "/alerts"} className="text-[#1757ac] hover:underline">📤 {num(p.onOrder)}</Link> : <span className="text-ink-2">—</span>}</td>
+                <td className="td tabular text-right">{p.onOrder ? <Link href={isAdmin ? "/purchase-orders" : "/alerts"} className="inline-flex items-center gap-1 text-[#1757ac] hover:underline"><Send className="h-3.5 w-3.5" /> {num(p.onOrder)}</Link> : <span className="text-ink-2">—</span>}</td>
                 <td className="td tabular text-right font-semibold">{num(p.suggestedOrderQty)}</td>
                 <td className="td"><StatusBadge status={p.status} /></td>
                 <td className="td"><Link href={`/stock?product=${p.id}`} className="btn-ghost px-2.5 py-1 text-xs">Receive</Link></td>
@@ -78,7 +81,8 @@ export default async function Alerts() {
             ))}
           </tbody>
         </table>
-        {!alerts.length && <p className="p-10 text-center text-sm text-ink-2">🎉 Everything is well stocked.</p>}
+        {!alerts.length && <p className="p-10 text-center text-sm text-ink-2">Everything is well stocked.</p>}
+        <Pagination page={page} total={alerts.length} />
       </div>
       <p className="mt-3 text-xs text-ink-2">
         How it works: <b>Order now</b> = stock is at/below the minimum level or will run out before the supplier can deliver.

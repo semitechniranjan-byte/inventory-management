@@ -1,6 +1,8 @@
+import { ArrowLeft, Ban, MessageCircle, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import POStatus from "@/components/POStatus";
+import ConfirmButton from "@/components/ConfirmButton";
 import PrintButton from "@/components/PrintButton";
 import { addPOItem, deletePO, setPOStatus, updatePOItems } from "@/app/actions/purchase-orders";
 import { prisma } from "@/lib/prisma";
@@ -8,12 +10,12 @@ import { getSettings } from "@/lib/settings";
 import { waLink } from "@/lib/whatsapp";
 import { date, money, money2, num } from "@/lib/format";
 
-function StatusButton({ id, status, label, cls }: { id: number; status: string; label: string; cls: string }) {
+function StatusButton({ id, status, label, cls, icon }: { id: number; status: string; label: string; cls: string; icon?: React.ReactNode }) {
   return (
     <form action={setPOStatus}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="status" value={status} />
-      <button className={cls}>{label}</button>
+      <button className={cls}>{icon}{label}</button>
     </form>
   );
 }
@@ -43,17 +45,17 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <Link href="/purchase-orders" className="btn-ghost">← All orders</Link>
+        <Link href="/purchase-orders" className="btn-ghost"><ArrowLeft className="h-4 w-4" /> All orders</Link>
         <PrintButton />
         {po.items.length > 0 && po.status !== "CANCELLED" && (
-          <a href={waLink(po.supplier?.phone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost">💬 Send to supplier on WhatsApp</a>
+          <a href={waLink(po.supplier?.phone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> Send to supplier on WhatsApp</a>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
-          {draft && po.items.length > 0 && <StatusButton id={po.id} status="ORDERED" label="📤 Mark as ordered" cls="btn-primary" />}
-          {(po.status === "ORDERED" || draft) && po.items.length > 0 && <StatusButton id={po.id} status="RECEIVED" label="✓ Goods received – add to stock" cls={po.status === "ORDERED" ? "btn-primary" : "btn-ghost"} />}
-          {po.status !== "RECEIVED" && po.status !== "CANCELLED" && <StatusButton id={po.id} status="CANCELLED" label="Cancel order" cls="btn-danger" />}
+          {draft && po.items.length > 0 && <StatusButton id={po.id} status="ORDERED" label="Mark as ordered" icon={<Send className="h-4 w-4" />} cls="btn-primary" />}
+          {(po.status === "ORDERED" || draft) && po.items.length > 0 && <StatusButton id={po.id} status="RECEIVED" label="Goods received – add to stock" icon={<PackageCheck className="h-4 w-4" />} cls={po.status === "ORDERED" ? "btn-primary" : "btn-ghost"} />}
+          {po.status !== "RECEIVED" && po.status !== "CANCELLED" && <StatusButton id={po.id} status="CANCELLED" label="Cancel order" icon={<Ban className="h-4 w-4" />} cls="btn-danger" />}
           {po.status !== "RECEIVED" && (
-            <form action={deletePO}><input type="hidden" name="id" value={po.id} /><button className="btn-danger">Delete</button></form>
+            <form action={deletePO}><input type="hidden" name="id" value={po.id} /><ConfirmButton message={`Delete purchase order ${po.poNo}?`} className="btn-danger" title="Delete order"><Trash2 className="h-4 w-4" /> Delete</ConfirmButton></form>
           )}
         </div>
       </div>
@@ -140,7 +142,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
               </select>
             </div>
             <div className="w-28"><label className="label">Qty</label><input name="quantity" type="number" min={1} defaultValue={1} className="input" /></div>
-            <button className="btn-ghost">＋ Add</button>
+            <button className="btn-ghost"><Plus className="h-4 w-4" /> Add</button>
           </form>
         )}
       </div>

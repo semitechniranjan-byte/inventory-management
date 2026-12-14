@@ -1,10 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
+import { refreshData } from "@/lib/cache";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -54,7 +54,7 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
     if (typeof e === "object" && e && "code" in e && e.code === "P2002") return { error: "That SKU or barcode is already used by another product" };
     throw e;
   }
-  revalidatePath("/", "layout");
+  refreshData();
   redirect("/products");
 }
 
@@ -68,12 +68,12 @@ export async function deleteProduct(form: FormData) {
   } else {
     await prisma.product.delete({ where: { id } });
   }
-  revalidatePath("/", "layout");
+  refreshData();
   redirect("/products");
 }
 
 export async function restoreProduct(form: FormData) {
   await requireAdmin();
   await prisma.product.update({ where: { id: Number(form.get("id")) }, data: { active: true } });
-  revalidatePath("/", "layout");
+  refreshData();
 }

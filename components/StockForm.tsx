@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useEffect } from "react";
 import { addStock } from "@/app/actions/stock";
+import Notice from "@/components/Notice";
 
 type Prod = { id: number; name: string; sku: string; stock: number; unit: string; costPrice: number };
 
@@ -27,8 +28,8 @@ export default function StockForm({ products, suppliers, selected, suggestedQty 
         <datalist id="supplier-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
       <div><label className="label">Note / bill no.</label><input name="note" className="input" placeholder="Optional" /></div>
       <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="updateCost" /> Update product cost price to this cost</label>
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-[#006c10]">✓ {state.ok}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       <button className="btn-primary w-full" disabled={pending}>{pending ? "Saving…" : "Add to stock"}</button>
     </form>
   );

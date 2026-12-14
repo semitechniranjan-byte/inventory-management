@@ -15,7 +15,7 @@ export default async function NewSale() {
         products={products.map((p) => ({
           id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, brand: p.brand, unit: p.unit, stock: p.stock,
           sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate),
-          serialTracked: p.unit === "pcs", // optional IMEI / serial box for countable items
+          serialTracked: false,
           category: p.category.parent ? `${p.category.parent.name} › ${p.category.name}` : p.category.name,
         }))}
       />

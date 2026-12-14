@@ -1,8 +1,11 @@
+import { ArrowLeft, Ban, MessageCircle, Pencil, Plus } from "lucide-react";
+import Notice from "@/components/Notice";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import PrintButton from "@/components/PrintButton";
-import { deleteSale } from "@/app/actions/sales";
+import { deleteSale, updateSaleDetails } from "@/app/actions/sales";
+import ConfirmButton from "@/components/ConfirmButton";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -43,7 +46,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
     `*${shop.shopName}*`,
     `Invoice ${sale.invoiceNo} – ${dateTime(sale.createdAt)}`,
     "",
-    ...sale.items.map((i) => `• ${i.product.name} × ${i.quantity} = ${money(Number(i.unitPrice) * i.quantity)}${i.serials ? ` (S/N: ${i.serials})` : ""}`),
+    ...sale.items.map((i) => `• ${i.product.name} × ${i.quantity} = ${money(Number(i.unitPrice) * i.quantity)}${i.serials ? ` (Serial: ${i.serials})` : ""}`),
     discount ? `Discount: −${money(discount)}` : "",
     `*Total: ${money(total)}* (${sale.paymentMode})`,
     "",
@@ -52,19 +55,38 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
 
   return (
     <div className="mx-auto max-w-3xl">
-      {isNew && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-[#006c10] print:hidden">✓ Sale saved and stock updated.</div>}
+      {isNew && <Notice tone="success" className="mb-4 print:hidden">Sale saved and stock updated.</Notice>}
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        <Link href="/sales" className="btn-ghost">← All sales</Link>
-        <Link href="/sales/new" className="btn-primary">＋ Another sale</Link>
+        <Link href="/sales" className="btn-ghost"><ArrowLeft className="h-4 w-4" /> All sales</Link>
+        <Link href="/sales/new" className="btn-primary"><Plus className="h-4 w-4" /> Another sale</Link>
         <PrintButton />
-        <a href={waLink(sale.customerPhone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost">💬 Send on WhatsApp</a>
+        <a href={waLink(sale.customerPhone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> Send on WhatsApp</a>
         {session?.role === "ADMIN" && (
           <form action={deleteSale} className="ml-auto">
             <input type="hidden" name="id" value={sale.id} />
-            <button className="btn-danger" title="Cancels the sale and puts the items back into stock">Cancel sale</button>
+            <ConfirmButton message="Cancel this bill? All its items will be put back into stock. This cannot be undone." className="btn-danger" title="Cancel sale">
+              <Ban className="h-4 w-4" /> Cancel sale
+            </ConfirmButton>
           </form>
         )}
       </div>
+      {session?.role === "ADMIN" && (
+        <details className="card mb-4 p-3 print:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-brand"><Pencil className="h-4 w-4" /> Edit customer &amp; payment</summary>
+          <form action={updateSaleDetails} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_140px_auto] sm:items-end">
+            <input type="hidden" name="id" value={sale.id} />
+            <div><label className="label">Customer name</label><input name="customerName" defaultValue={sale.customerName ?? ""} className="input" /></div>
+            <div><label className="label">Phone</label><input name="customerPhone" defaultValue={sale.customerPhone ?? ""} className="input" /></div>
+            <div>
+              <label className="label">Payment</label>
+              <select name="paymentMode" defaultValue={sale.paymentMode} className="input">
+                {["Cash", "UPI", "Card", "Credit"].map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </div>
+            <button className="btn-primary">Save</button>
+          </form>
+        </details>
+      )}
       <div className="card p-6 print:border-0 print:p-0 print:shadow-none">
         <div className="flex flex-wrap justify-between gap-4 border-b border-black/10 pb-4">
           <div>
@@ -94,7 +116,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
                 <td className="td">
                   {i.product.name}
                   <div className="text-xs text-ink-2">{i.product.sku}</div>
-                  {i.serials && <div className="text-xs">IMEI/S.No: <span className="font-mono">{i.serials}</span></div>}
+                  {i.serials && <div className="text-xs">Serial no: <span className="font-mono">{i.serials}</span></div>}
                 </td>
                 <td className="td text-xs text-ink-2">{i.product.hsn ?? "—"}</td>
                 <td className="td tabular text-right">{num(i.quantity)} {i.product.unit}</td>

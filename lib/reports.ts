@@ -84,7 +84,7 @@ export type Kpi = { revenue: number; profit: number; orders: number; units: numb
 /** Totals for today, this month and this year (shop local time). */
 export async function salesKpis(): Promise<Record<Period, Kpi>> {
   const result = {} as Record<Period, Kpi>;
-  for (const p of ["day", "month", "year"] as Period[]) {
+  await Promise.all((["day", "month", "year"] as Period[]).map(async (p) => {
     const unit = Prisma.raw(`'${p}'`);
     const [r] = await prisma.$queryRaw<
       { revenue: Prisma.Decimal | null; profit: Prisma.Decimal | null; orders: bigint; units: bigint | null }[]
@@ -101,7 +101,7 @@ export async function salesKpis(): Promise<Record<Period, Kpi>> {
       orders: Number(r?.orders ?? 0),
       units: Number(r?.units ?? 0),
     };
-  }
+  }));
   return result;
 }
 

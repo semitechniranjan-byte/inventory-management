@@ -1,20 +1,27 @@
+import { Plus, Zap } from "lucide-react";
+import Notice from "@/components/Notice";
 import Link from "next/link";
 import POStatus from "@/components/POStatus";
 import { PageHeader } from "@/components/ui";
 import { createEmptyPO, createPOsFromAlerts } from "@/app/actions/purchase-orders";
 import { prisma } from "@/lib/prisma";
 import { date, money, num } from "@/lib/format";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-export default async function PurchaseOrders({ searchParams }: { searchParams: Promise<{ msg?: string; status?: string }> }) {
+export default async function PurchaseOrders({ searchParams }: { searchParams: Promise<{ msg?: string; status?: string; page?: string }> }) {
   const sp = await searchParams;
-  const [orders, suppliers] = await Promise.all([
+  const page = pageNumber(sp.page);
+  const where = sp.status ? { status: sp.status } : {};
+  const [orders, suppliers, orderCount] = await Promise.all([
     prisma.purchaseOrder.findMany({
-      where: sp.status ? { status: sp.status } : {},
+      where,
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: PER_PAGE,
+      skip: (page - 1) * PER_PAGE,
       include: { supplier: true, items: true },
     }),
     prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.purchaseOrder.count({ where }),
   ]);
   const created = sp.msg?.startsWith("created") ? Number(sp.msg.slice(7)) : 0;
   return (
@@ -24,12 +31,12 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
         subtitle="Order stock from suppliers. Receiving an order adds it to stock automatically."
         actions={
           <form action={createPOsFromAlerts}>
-            <button className="btn-primary">⚡ Create from re-order alerts</button>
+            <button className="btn-primary"><Zap className="h-4 w-4" /> Create from re-order alerts</button>
           </form>
         }
       />
-      {created > 0 && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-[#006c10]">✓ Created {created} draft purchase order{created > 1 ? "s" : ""} – one per supplier. Review and send them below.</div>}
-      {sp.msg === "nothing" && <div className="mb-4 rounded-lg border border-black/10 bg-white px-4 py-3 text-sm">Nothing to order – every alert item is already on an open purchase order.</div>}
+      {created > 0 && <Notice tone="success" className="mb-4">Created {created} draft purchase order{created > 1 ? "s" : ""} – one per supplier. Review and send them below.</Notice>}
+      {sp.msg === "nothing" && <Notice tone="info" className="mb-4">Nothing to order – every alert item is already on an open purchase order.</Notice>}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {["", "DRAFT", "ORDERED", "RECEIVED", "CANCELLED"].map((s) => (
@@ -42,12 +49,12 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
             <option value="">No supplier</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <button className="btn-ghost whitespace-nowrap">＋ Blank order</button>
+          <button className="btn-ghost whitespace-nowrap"><Plus className="h-4 w-4" /> Blank order</button>
         </form>
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[640px]">
+        <table className="m-hide-3 m-hide-4 w-full md:min-w-[640px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr><th className="th">PO no.</th><th className="th">Supplier</th><th className="th">Created</th><th className="th text-right">Items</th><th className="th text-right">Value</th><th className="th">Status</th></tr>
           </thead>
@@ -65,6 +72,7 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
           </tbody>
         </table>
         {!orders.length && <p className="p-8 text-center text-sm text-ink-2">No purchase orders yet. Click “Create from re-order alerts”.</p>}
+        <Pagination page={page} total={orderCount} params={{ status: sp.status }} />
       </div>
     </>
   );

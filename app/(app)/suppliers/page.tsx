@@ -1,3 +1,5 @@
+import { ChevronDown, ClipboardList, MessageCircle, Trash2 } from "lucide-react";
+import ConfirmButton from "@/components/ConfirmButton";
 import Link from "next/link";
 import SupplierForm from "@/components/SupplierForm";
 import { PageHeader } from "@/components/ui";
@@ -16,7 +18,7 @@ export default async function Suppliers() {
   const amt = new Map(purchased.map((p) => [p.supplier, p.amount]));
   return (
     <>
-      <PageHeader title="Suppliers" subtitle="Who you buy from – used for purchase orders and stock in" actions={<Link href="/purchase-orders" className="btn-ghost">📋 Purchase orders</Link>} />
+      <PageHeader title="Suppliers" subtitle="Who you buy from – used for purchase orders and stock in" actions={<Link href="/purchase-orders" className="btn-ghost"><ClipboardList className="h-4 w-4" /> Purchase orders</Link>} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-3">
           {suppliers.map((s) => (
@@ -30,17 +32,17 @@ export default async function Suppliers() {
                   <div>{s._count.products} products · {s._count.orders} orders</div>
                   <div>Purchased (12 mo): <span className="tabular text-ink">{money(amt.get(s.name) ?? 0)}</span></div>
                 </div>
-                {s.phone && <a href={waLink(s.phone, `Hello ${s.name},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2.5 py-1 text-xs">💬 WhatsApp</a>}
-                <span className="text-xs text-brand group-open:hidden">Edit ▾</span>
+                {s.phone && <a href={waLink(s.phone, `Hello ${s.name},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2.5 py-1 text-xs"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</a>}
+                <span className="inline-flex items-center gap-1 text-xs text-brand">Edit <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /></span>
               </summary>
               <div className="mt-4 border-t border-black/5 pt-4">
                 <SupplierForm supplier={s} compact />
-                {s._count.orders === 0 && (
-                  <form action={deleteSupplier} className="mt-2">
-                    <input type="hidden" name="id" value={s.id} />
-                    <button className="text-xs text-red-600 hover:underline">Delete supplier</button>
-                  </form>
-                )}
+                <form action={deleteSupplier} className="mt-3 border-t border-black/5 pt-3">
+                  <input type="hidden" name="id" value={s.id} />
+                  <ConfirmButton message={`Delete supplier "${s.name}"? Products and past orders are kept, just without this supplier.`} className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline">
+                    <Trash2 className="h-3.5 w-3.5" /> Delete supplier
+                  </ConfirmButton>
+                </form>
               </div>
             </details>
           ))}

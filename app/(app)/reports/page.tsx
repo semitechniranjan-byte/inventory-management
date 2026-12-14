@@ -1,17 +1,21 @@
+import { Download } from "lucide-react";
 import SalesChart from "@/components/SalesChart";
 import { PageHeader, Tabs } from "@/components/ui";
 import { PERIOD_LABEL, salesByCategory, salesSeries, topProducts, type Period } from "@/lib/reports";
 import { money, num } from "@/lib/format";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
 const PERIODS: Period[] = ["day", "month", "year"];
 const NAME: Record<Period, string> = { day: "Daily", month: "Monthly", year: "Yearly" };
 
-export default async function Reports({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
+export default async function Reports({ searchParams }: { searchParams: Promise<{ period?: string; page?: string }> }) {
   const sp = await searchParams;
   const period: Period = PERIODS.includes(sp.period as Period) ? (sp.period as Period) : "month";
   const [series, cats, top] = await Promise.all([salesSeries(period), salesByCategory(period), topProducts(period, 15)]);
   const tot = series.reduce((a, s) => ({ revenue: a.revenue + s.revenue, profit: a.profit + s.profit, orders: a.orders + s.orders, units: a.units + s.units }), { revenue: 0, profit: 0, orders: 0, units: 0 });
-  const rows = [...series].reverse();
+  const all = [...series].reverse();
+  const page = pageNumber(sp.page);
+  const rows = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   return (
     <>
@@ -21,7 +25,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         actions={
           <>
             <Tabs items={PERIODS.map((p) => ({ key: p, label: NAME[p], href: `/reports?period=${p}` }))} current={period} />
-            <a href={`/api/reports?period=${period}`} className="btn-ghost">⬇ Export CSV</a>
+            <a href={`/api/reports?period=${period}`} className="btn-ghost"><Download className="h-4 w-4" /> Export CSV</a>
           </>
         }
       />
@@ -30,7 +34,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
         <section className="card overflow-x-auto">
           <h2 className="p-4 pb-2 font-semibold">{NAME[period]} breakdown</h2>
-          <table className="w-full min-w-[520px]">
+          <table className="m-hide-2 m-hide-3 w-full md:min-w-[520px]">
             <thead className="border-y border-black/5 bg-slate-50">
               <tr><th className="th">{period === "day" ? "Date" : period === "month" ? "Month" : "Year"}</th><th className="th text-right">Invoices</th><th className="th text-right">Units</th><th className="th text-right">Revenue</th><th className="th text-right">Gross profit</th></tr>
             </thead>
@@ -49,6 +53,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               <tr><td className="td">Total</td><td className="td tabular text-right">{num(tot.orders)}</td><td className="td tabular text-right">{num(tot.units)}</td><td className="td tabular text-right">{money(tot.revenue)}</td><td className="td tabular text-right">{money(tot.profit)}</td></tr>
             </tfoot>
           </table>
+          <Pagination page={page} total={all.length} params={{ period }} />
         </section>
         <div className="space-y-4">
           <section className="card">

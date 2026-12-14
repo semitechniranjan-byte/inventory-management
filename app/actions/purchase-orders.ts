@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAlerts } from "@/lib/inventory";
 import { requireAdmin } from "@/lib/session";
+import { refreshData } from "@/lib/cache";
 
 async function nextPoNo() {
   const n = await prisma.purchaseOrder.count();
@@ -36,7 +37,7 @@ export async function createPOsFromAlerts() {
     });
     created++;
   }
-  revalidatePath("/", "layout");
+  refreshData();
   redirect(`/purchase-orders?msg=created${created}`);
 }
 
@@ -106,7 +107,7 @@ export async function setPOStatus(form: FormData) {
   } else if (status === "CANCELLED" && po.status !== "RECEIVED") {
     await prisma.purchaseOrder.update({ where: { id }, data: { status: "CANCELLED" } });
   }
-  revalidatePath("/", "layout");
+  refreshData();
 }
 
 export async function deletePO(form: FormData) {
@@ -114,6 +115,6 @@ export async function deletePO(form: FormData) {
   const id = Number(form.get("id"));
   const po = await prisma.purchaseOrder.findUnique({ where: { id } });
   if (po && po.status !== "RECEIVED") await prisma.purchaseOrder.delete({ where: { id } });
-  revalidatePath("/", "layout");
+  refreshData();
   redirect("/purchase-orders");
 }

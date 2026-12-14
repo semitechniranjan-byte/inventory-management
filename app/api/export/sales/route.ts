@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   });
   return csvResponse(
     `sales-${from ?? since.toISOString().slice(0, 10)}-to-${to ?? "today"}.csv`,
-    ["Date", "Invoice", "Customer", "Phone", "Payment", "Billed by", "SKU", "Product", "Category", "Qty", "Rate", "Amount", "GST %", "GST amount", "Cost", "Profit", "IMEI / Serial"],
+    ["Date", "Invoice", "Customer", "Phone", "Payment", "Billed by", "SKU", "Product", "Category", "Qty", "Rate", "Amount", "GST %", "GST amount", "Cost", "Profit", "Serial no."],
     items.map((i) => [
       i.sale.createdAt.toLocaleString("en-IN", { timeZone: process.env.APP_TIMEZONE || "Asia/Kolkata" }),
       i.sale.invoiceNo, i.sale.customerName, i.sale.customerPhone, i.sale.paymentMode, i.sale.createdBy,

@@ -44,3 +44,17 @@ body {
 @utility label { @apply mb-1 block text-xs font-medium text-ink-2; }
 @utility th { @apply px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-ink-2; }
 @utility td { @apply px-3 py-2.5 text-sm; }
+
+/* Phones: hide less important table columns (m-hide-N hides column N) */
+@media (max-width: 767px) {
+  .m-hide-1 tr > :nth-child(1) { display: none; }
+  .m-hide-2 tr > :nth-child(2) { display: none; }
+  .m-hide-3 tr > :nth-child(3) { display: none; }
+  .m-hide-4 tr > :nth-child(4) { display: none; }
+  .m-hide-5 tr > :nth-child(5) { display: none; }
+  .m-hide-6 tr > :nth-child(6) { display: none; }
+  .m-hide-7 tr > :nth-child(7) { display: none; }
+  .m-hide-8 tr > :nth-child(8) { display: none; }
+  .m-hide-9 tr > :nth-child(9) { display: none; }
+  .m-hide-10 tr > :nth-child(10) { display: none; }
+}

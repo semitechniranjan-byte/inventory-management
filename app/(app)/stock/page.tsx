@@ -1,17 +1,22 @@
-import Link from "next/link";
 import StockForm from "@/components/StockForm";
 import { PageHeader } from "@/components/ui";
 import { getProductInsights } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
-import { dateTime, money, num } from "@/lib/format";
+import { dateTime, money } from "@/lib/format";
+import { getSession } from "@/lib/session";
+import StockEntryRow from "@/components/StockEntryRow";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-export default async function Stock({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+export default async function Stock({ searchParams }: { searchParams: Promise<{ product?: string; page?: string }> }) {
   const sp = await searchParams;
   const selected = Number(sp.product || 0) || undefined;
-  const [insights, entries, suppliers] = await Promise.all([
+  const page = pageNumber(sp.page);
+  const isAdmin = (await getSession())?.role === "ADMIN";
+  const [insights, entries, suppliers, entryCount] = await Promise.all([
     getProductInsights(),
-    prisma.stockEntry.findMany({ orderBy: { createdAt: "desc" }, take: 40, include: { product: true } }),
+    prisma.stockEntry.findMany({ orderBy: { createdAt: "desc" }, take: PER_PAGE, skip: (page - 1) * PER_PAGE, include: { product: true } }),
     prisma.supplier.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
+    prisma.stockEntry.count(),
   ]);
   const sel = insights.find((p) => p.id === selected);
   return (
@@ -32,22 +37,25 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
         </div>
         <div className="card overflow-x-auto">
           <h2 className="p-4 pb-2 font-semibold">Recent stock received</h2>
-          <table className="w-full min-w-[560px]">
+          <table className="m-hide-1 m-hide-4 m-hide-5 w-full md:min-w-[560px]">
             <thead className="border-y border-black/5 bg-slate-50">
-              <tr><th className="th">Date</th><th className="th">Product</th><th className="th text-right">Qty</th><th className="th text-right">Cost</th><th className="th">Supplier</th></tr>
+              <tr><th className="th">Date</th><th className="th">Product</th><th className="th text-right">Qty</th><th className="th text-right">Cost</th><th className="th">Supplier</th><th className="th" /></tr>
             </thead>
             <tbody className="divide-y divide-black/5">
               {entries.map((e) => (
-                <tr key={e.id}>
-                  <td className="td text-ink-2">{dateTime(e.createdAt)}</td>
-                  <td className="td"><Link href={`/products/${e.productId}`} className="hover:underline">{e.product.name}</Link></td>
-                  <td className="td tabular text-right">+{num(e.quantity)} <span className="text-xs text-ink-2">{e.product.unit}</span></td>
-                  <td className="td tabular text-right">{money(Number(e.unitCost) * e.quantity)}</td>
-                  <td className="td">{e.supplier ?? <span className="text-ink-2">{e.note ?? "—"}</span>}</td>
-                </tr>
+                <StockEntryRow
+                  key={e.id}
+                  isAdmin={isAdmin}
+                  e={{
+                    id: e.id, date: dateTime(e.createdAt), productId: e.productId, productName: e.product.name, unit: e.product.unit,
+                    quantity: e.quantity, unitCost: Number(e.unitCost), supplier: e.supplier, note: e.note,
+                    costText: money(Number(e.unitCost) * e.quantity),
+                  }}
+                />
               ))}
             </tbody>
           </table>
+          <Pagination page={page} total={entryCount} params={{ product: sp.product }} />
         </div>
       </div>
     </>

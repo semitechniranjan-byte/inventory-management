@@ -1,3 +1,4 @@
+import { ArrowRight, Bell, Plus } from "lucide-react";
 import Link from "next/link";
 import SalesChart from "@/components/SalesChart";
 import CategoryChart from "@/components/CategoryChart";
@@ -35,7 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <PageHeader
         title="Dashboard"
         subtitle={`Overview as of ${date(new Date())}`}
-        actions={<Link href="/sales/new" className="btn-primary">＋ New sale</Link>}
+        actions={<Link href="/sales/new" className="btn-primary"><Plus className="h-4 w-4" /> New sale</Link>}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -77,10 +78,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="card">
           <div className="flex items-center justify-between p-4 pb-2">
             <div>
-              <h2 className="font-semibold">🔔 Re-order soon</h2>
+              <h2 className="flex items-center gap-2 font-semibold"><Bell className="h-4 w-4 text-ink-2" /> Re-order soon</h2>
               <p className="text-xs text-ink-2">Based on the last 30 days of sales and supplier lead time</p>
             </div>
-            <Link href="/alerts" className="text-sm text-brand hover:underline">View all →</Link>
+            <Link href="/alerts" className="inline-flex items-center gap-1 text-sm text-brand hover:underline">View all <ArrowRight className="h-3.5 w-3.5" /></Link>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -96,7 +97,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <td className="td"><StatusBadge status={p.status} /></td>
                   </tr>
                 ))}
-                {!alerts.length && <tr><td className="td text-center text-ink-2" colSpan={4}>All stock levels are healthy 🎉</td></tr>}
+                {!alerts.length && <tr><td className="td text-center text-ink-2" colSpan={4}>All stock levels are healthy.</td></tr>}
               </tbody>
             </table>
           </div>

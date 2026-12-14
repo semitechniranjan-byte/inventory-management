@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { createUser } from "@/app/actions/users";
+import Notice from "@/components/Notice";
 
 export default function UserForm() {
   const [state, action, pending] = useActionState(createUser, null);
@@ -20,8 +21,8 @@ export default function UserForm() {
           <option value="ADMIN">Admin – everything incl. reports, profit, settings</option>
         </select>
       </div>
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-[#006c10]">✓ {state.ok}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       <button className="btn-primary w-full" disabled={pending}>Create user</button>
     </form>
   );

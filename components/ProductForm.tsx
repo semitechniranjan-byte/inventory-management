@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { saveProduct } from "@/app/actions/products";
+import Notice from "@/components/Notice";
 
 type Cat = { id: number; name: string; children: { id: number; name: string }[] };
 type P = {
@@ -23,7 +24,7 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="label">Product name *</label>
-          <input name="name" required defaultValue={p?.name} className="input" placeholder="e.g. Galaxy A15 5G 8/128" />
+          <input name="name" required defaultValue={p?.name} className="input" placeholder="e.g. OPC 53 Grade Cement 50kg" />
         </div>
         <div>
           <label className="label">Category *</label>
@@ -44,7 +45,7 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
         </div>
         <div>
           <label className="label">Brand</label>
-          <input name="brand" defaultValue={p?.brand ?? ""} className="input" placeholder="e.g. Samsung, UltraTech" />
+          <input name="brand" defaultValue={p?.brand ?? ""} className="input" placeholder="e.g. UltraTech, TATA Tiscon, Wakefit" />
         </div>
         <div>
           <label className="label">SKU / Code *</label>
@@ -62,7 +63,7 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
         </div>
         <div>
           <label className="label">HSN code</label>
-          <input name="hsn" defaultValue={p?.hsn ?? ""} className="input" placeholder="e.g. 8517 (mobiles), 2523 (cement)" />
+          <input name="hsn" defaultValue={p?.hsn ?? ""} className="input" placeholder="e.g. 7214 (TMT), 2523 (cement), 9403 (furniture)" />
         </div>
         <div>
           <label className="label">Cost price (purchase) *</label>
@@ -113,7 +114,7 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
         </p>
       </fieldset>
 
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
       <div className="flex gap-2">
         <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : p ? "Save changes" : "Add product"}</button>
         <Link href="/products" className="btn-ghost">Cancel</Link>

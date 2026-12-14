@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 
 export const SETTING_FIELDS = [
-  { key: "shopName", label: "Shop name", placeholder: "e.g. Sai Mobiles & Furniture" },
+  { key: "shopName", label: "Shop name", placeholder: "e.g. Sai Building Materials & Furniture" },
   { key: "address", label: "Address", placeholder: "Shop no, street, city, PIN" },
   { key: "phone", label: "Phone", placeholder: "+91 98xxxxxxx" },
   { key: "email", label: "Email", placeholder: "" },

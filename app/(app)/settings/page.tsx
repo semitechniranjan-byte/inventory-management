@@ -12,7 +12,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Shop settings" subtitle="Shown on invoices, purchase orders and WhatsApp messages" />
       <div className="space-y-6">
-        <SettingsForm key={values.shopName + values.gstin} fields={SETTING_FIELDS} values={values} />
+        <SettingsForm fields={SETTING_FIELDS} values={values} />
         <ResetDemoForm />
       </div>
     </>

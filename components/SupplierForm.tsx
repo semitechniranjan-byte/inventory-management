@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { saveSupplier } from "@/app/actions/suppliers";
+import Notice from "@/components/Notice";
 
 type S = { id: number; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null };
 
@@ -21,8 +22,8 @@ export default function SupplierForm({ supplier, compact }: { supplier?: S; comp
         <div><label className="label">GSTIN</label><input name="gstin" defaultValue={s?.gstin ?? ""} className="input" /></div>
         <div className={compact ? "sm:col-span-2" : ""}><label className="label">Address</label><input name="address" defaultValue={s?.address ?? ""} className="input" /></div>
       </div>
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-[#006c10]">✓ {state.ok}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       <button className={compact ? "btn-ghost" : "btn-primary w-full"} disabled={pending}>{s ? "Save" : "Add supplier"}</button>
     </form>
   );

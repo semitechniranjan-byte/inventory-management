@@ -1,26 +1,31 @@
+import { MessageCircle } from "lucide-react";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import { waLink } from "@/lib/whatsapp";
 import { date, money, num } from "@/lib/format";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-type Row = { key: string; name: string | null; phone: string | null; visits: bigint; spent: number; last: Date; first: Date };
+type Row = { total_count: bigint; key: string; name: string | null; phone: string | null; visits: bigint; spent: number; last: Date; first: Date };
 
-export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string }> }) {
+export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string; page?: string }> }) {
   const sp = await searchParams;
   const q = `%${(sp.q || "").trim()}%`;
+  const page = pageNumber(sp.page);
   const rows = await prisma.$queryRaw<Row[]>`
     SELECT COALESCE("customerPhone", lower("customerName")) AS key,
            MAX("customerName") AS name, MAX("customerPhone") AS phone,
            COUNT(*)::bigint AS visits, SUM(total)::float AS spent,
-           MAX("createdAt") AS last, MIN("createdAt") AS first
+           MAX("createdAt") AS last, MIN("createdAt") AS first,
+           COUNT(*) OVER()::bigint AS total_count
     FROM "Sale"
     WHERE ("customerPhone" IS NOT NULL OR "customerName" IS NOT NULL)
       AND (COALESCE("customerName", '') ILIKE ${q} OR COALESCE("customerPhone", '') ILIKE ${q})
     GROUP BY 1
     ORDER BY ${sp.sort === "recent" ? prismaRecent : prismaSpent}
-    LIMIT 200`;
+    LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`;
+  const total = rows.length ? Number(rows[0].total_count) : 0;
   const sort = sp.sort === "recent" ? "recent" : "spent";
   return (
     <>
@@ -34,7 +39,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
         <button className="btn-ghost">Apply</button>
       </form>
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[640px]">
+        <table className="m-hide-4 m-hide-5 w-full md:min-w-[640px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr><th className="th">Customer</th><th className="th text-right">Bills</th><th className="th text-right">Total spent</th><th className="th">Customer since</th><th className="th">Last purchase</th><th className="th" /></tr>
           </thead>
@@ -49,12 +54,13 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 <td className="td tabular text-right font-medium">{money(r.spent)}</td>
                 <td className="td text-ink-2">{date(r.first)}</td>
                 <td className="td text-ink-2">{date(r.last)}</td>
-                <td className="td">{r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2.5 py-1 text-xs">💬</a>}</td>
+                <td className="td">{r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2 py-1 text-xs" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {!rows.length && <p className="p-8 text-center text-sm text-ink-2">No customers yet – add a name or phone when billing.</p>}
+        <Pagination page={page} total={total} params={{ q: sp.q, sort: sp.sort }} />
       </div>
     </>
   );

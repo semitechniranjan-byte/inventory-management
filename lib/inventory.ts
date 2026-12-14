@@ -2,11 +2,11 @@ import { prisma } from "./prisma";
 
 export type StockStatus = "out" | "reorder" | "soon" | "ok";
 
-export const STATUS_META: Record<StockStatus, { label: string; tone: string; icon: string; help: string }> = {
-  out: { label: "Out of stock", tone: "critical", icon: "⛔", help: "No stock left – you are losing sales." },
-  reorder: { label: "Order now", tone: "serious", icon: "⚠️", help: "Will run out before a new delivery can arrive." },
-  soon: { label: "Order soon", tone: "warning", icon: "⏳", help: "Running low – plan a purchase this week." },
-  ok: { label: "Healthy", tone: "good", icon: "✓", help: "Enough stock for now." },
+export const STATUS_META: Record<StockStatus, { label: string; tone: string; help: string }> = {
+  out: { label: "Out of stock", tone: "critical", help: "No stock left – you are losing sales." },
+  reorder: { label: "Order now", tone: "serious", help: "Will run out before a new delivery can arrive." },
+  soon: { label: "Order soon", tone: "warning", help: "Running low – plan a purchase this week." },
+  ok: { label: "Healthy", tone: "good", help: "Enough stock for now." },
 };
 
 export const ANALYSIS_DAYS = 30;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2, Clock, XCircle, type LucideIcon } from "lucide-react";
 import { STATUS_META, type StockStatus } from "@/lib/inventory";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
@@ -20,11 +21,14 @@ const TONE: Record<string, string> = {
   good: "bg-[#0aac23]/12 text-[#006c10]",
 };
 
+const STATUS_ICON: Record<StockStatus, LucideIcon> = { out: XCircle, reorder: AlertTriangle, soon: Clock, ok: CheckCircle2 };
+
 export function StatusBadge({ status }: { status: StockStatus }) {
   const m = STATUS_META[status];
+  const Icon = STATUS_ICON[status];
   return (
     <span title={m.help} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE[m.tone]}`}>
-      <span aria-hidden>{m.icon}</span>
+      <Icon className="h-3.5 w-3.5" aria-hidden />
       {m.label}
     </span>
   );

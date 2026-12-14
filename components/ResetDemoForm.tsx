@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { resetDemoData } from "@/app/actions/settings";
+import Notice from "@/components/Notice";
 
 export default function ResetDemoForm() {
   const [state, action, pending] = useActionState(resetDemoData, null);
@@ -16,8 +17,8 @@ export default function ResetDemoForm() {
         <input name="confirm" placeholder="Type RESET to confirm" className="input max-w-56" autoComplete="off" />
         <button className="btn-danger" disabled={pending}>{pending ? "Loading demo data… (up to a minute)" : "Reset to demo data"}</button>
       </div>
-      {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-[#006c10]">✓ {state.ok}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
     </form>
   );
 }

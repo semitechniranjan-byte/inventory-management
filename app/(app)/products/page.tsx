@@ -1,11 +1,18 @@
+import { Download, Pencil, Plus, Trash2, Truck } from "lucide-react";
+import ConfirmButton from "@/components/ConfirmButton";
+import { deleteProduct } from "@/app/actions/products";
+
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { getCategoryTree } from "@/lib/categories";
 import { getProductInsights, STATUS_META, type StockStatus } from "@/lib/inventory";
 import { money, num } from "@/lib/format";
 import { getSession } from "@/lib/session";
+import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-type SP = { q?: string; cat?: string; status?: string; archived?: string };
+const ICON = "inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-slate-100 hover:text-ink";
+
+type SP = { q?: string; cat?: string; status?: string; archived?: string; page?: string };
 
 export default async function Products({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -26,13 +33,15 @@ export default async function Products({ searchParams }: { searchParams: Promise
       (!catId || catIds.has(p.categoryId)) &&
       (!sp.status || p.status === sp.status),
   );
+  const page = pageNumber(sp.page);
+  const rows = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   return (
     <>
       <PageHeader
         title="Products"
         subtitle={`${list.length} of ${all.length} items`}
-        actions={isAdmin ? <><a href="/api/export/products" className="btn-ghost">⬇ Export stock</a><Link href="/products/new" className="btn-primary">＋ Add product</Link></> : undefined}
+        actions={isAdmin ? <><a href="/api/export/products" className="btn-ghost"><Download className="h-4 w-4" /> Export stock</a><Link href="/products/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link></> : undefined}
       />
       <form className="card mb-4 flex flex-wrap items-end gap-3 p-3">
         <div className="min-w-48 flex-1">
@@ -65,7 +74,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
       </form>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[820px]">
+        <table className="m-hide-2 m-hide-3 m-hide-5 m-hide-6 w-full md:min-w-[820px]">
           <thead className="border-b border-black/5 bg-slate-50">
             <tr>
               <th className="th">Product</th>
@@ -75,10 +84,11 @@ export default async function Products({ searchParams }: { searchParams: Promise
               <th className="th text-right">Sold (30d)</th>
               <th className="th text-right">Days left</th>
               <th className="th">Status</th>
+              {isAdmin && <th className="th text-right"><span className="hidden md:inline">Actions</span></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-black/5">
-            {list.map((p) => (
+            {rows.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:text-brand hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
@@ -90,11 +100,30 @@ export default async function Products({ searchParams }: { searchParams: Promise
                 <td className="td tabular text-right">{num(p.soldLast30)}</td>
                 <td className="td tabular text-right">{p.stock === 0 ? "0" : p.daysLeft === null ? "—" : Math.round(p.daysLeft)}</td>
                 <td className="td"><StatusBadge status={p.status} /></td>
+                {isAdmin && (
+                  <td className="td">
+                    <div className="flex justify-end gap-0.5">
+                      <Link href={`/stock?product=${p.id}`} className={`${ICON} hidden sm:inline-flex`} title="Add stock" aria-label={`Add stock to ${p.name}`}><Truck className="h-4 w-4" /></Link>
+                      <Link href={`/products/${p.id}`} className={ICON} title="Edit" aria-label={`Edit ${p.name}`}><Pencil className="h-4 w-4" /></Link>
+                      <form action={deleteProduct}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <ConfirmButton
+                          message={`Delete "${p.name}"? If it has sales it will be archived instead, so your reports stay correct.`}
+                          className={`${ICON} hover:bg-red-50 hover:text-red-600`}
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </ConfirmButton>
+                      </form>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
         {!list.length && <p className="p-8 text-center text-sm text-ink-2">No products match.</p>}
+        <Pagination page={page} total={list.length} params={sp} />
       </div>
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveSettings } from "@/app/actions/settings";
+import Notice from "@/components/Notice";
 
 type F = { key: string; label: string; placeholder: string };
 
@@ -19,7 +20,7 @@ export default function SettingsForm({ fields, values }: { fields: readonly F[];
           )}
         </div>
       ))}
-      {state?.ok && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-[#006c10]">✓ {state.ok}</p>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save settings"}</button>
     </form>
   );

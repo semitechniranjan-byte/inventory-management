@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSale } from "@/app/actions/sales";
@@ -16,6 +17,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [discount, setDiscount] = useState(0);
+  const [showSerial, setShowSerial] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -74,7 +76,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
               if (hit && hit.stock > 0) add(hit);
               else if (hit) setError(`${hit.name} is out of stock`);
             }}
-            placeholder="Type or scan barcode… e.g. iphone, cement, sofa"
+            placeholder="Type or scan barcode… e.g. cement, TMT, sofa"
             className="input"
           />
           {results.length > 0 && (
@@ -103,9 +105,9 @@ export default function SaleForm({ products }: { products: Prod[] }) {
         </div>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[560px]">
+          <table className="m-hide-4 w-full md:min-w-[560px]">
             <thead className="border-y border-black/5 bg-slate-50">
-              <tr><th className="th">Item</th><th className="th w-28">Qty</th><th className="th w-36">Unit price</th><th className="th text-right">Amount</th><th className="th w-10" /></tr>
+              <tr><th className="th">Item</th><th className="th w-20 md:w-28">Qty</th><th className="th w-28 md:w-36">Unit price</th><th className="th text-right">Amount</th><th className="th w-10" /></tr>
             </thead>
             <tbody className="divide-y divide-black/5">
               {lines.map((l) => {
@@ -116,11 +118,16 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                     <td className="td">
                       <div className="font-medium">{p.name}</div>
                       <div className={`text-xs ${over ? "text-[#b42324]" : "text-ink-2"}`}>{p.stock} {p.unit} available · GST {p.gstRate}%</div>
-                      {p.serialTracked && (
+                      {!p.serialTracked && !showSerial.has(l.productId) && (
+                        <button type="button" onClick={() => setShowSerial((s) => new Set(s).add(l.productId))} className="mt-1 text-xs text-brand hover:underline">
+                          + Add serial / warranty no.
+                        </button>
+                      )}
+                      {(p.serialTracked || showSerial.has(l.productId)) && (
                         <input
                           value={l.serials}
                           onChange={(e) => update(l.productId, { serials: e.target.value })}
-                          placeholder={l.quantity > 1 ? "IMEI / serial nos, comma separated (optional)" : "IMEI / serial no. (optional)"}
+                          placeholder={l.quantity > 1 ? "Serial nos, comma separated (optional)" : "Serial / warranty no. (optional)"}
                           className="input mt-1.5 py-1 text-xs"
                         />
                       )}
@@ -128,7 +135,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                     <td className="td"><input type="number" min={1} max={p.stock} value={l.quantity} onChange={(e) => update(l.productId, { quantity: Math.max(0, Number(e.target.value)) })} className={`input ${over ? "border-red-400" : ""}`} /></td>
                     <td className="td"><input type="number" min={0} step="0.01" value={l.unitPrice} onChange={(e) => update(l.productId, { unitPrice: Number(e.target.value) })} className="input" /></td>
                     <td className="td tabular text-right font-medium">{money(l.quantity * l.unitPrice)}</td>
-                    <td className="td"><button type="button" onClick={() => remove(l.productId)} className="text-ink-2 hover:text-red-600" aria-label="Remove">✕</button></td>
+                    <td className="td"><button type="button" onClick={() => remove(l.productId)} className="text-ink-2 hover:text-red-600" aria-label="Remove"><X className="h-4 w-4" /></button></td>
                   </tr>
                 );
               })}

@@ -1,3 +1,5 @@
+import { Trash2, Truck } from "lucide-react";
+import ConfirmButton from "@/components/ConfirmButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductForm from "@/components/ProductForm";
@@ -33,10 +35,12 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
         actions={
           p.active ? (
             <>
-              <Link href={`/stock?product=${p.id}`} className="btn-primary">🚚 Add stock</Link>
+              <Link href={`/stock?product=${p.id}`} className="btn-primary"><Truck className="h-4 w-4" /> Add stock</Link>
               <form action={deleteProduct}>
                 <input type="hidden" name="id" value={p.id} />
-                <button className="btn-danger">Delete</button>
+                <ConfirmButton message={`Delete "${p.name}"? If it has sales it will be archived instead, so reports stay correct.`} className="btn-danger" title="Delete product">
+                  <Trash2 className="h-4 w-4" /> Delete
+                </ConfirmButton>
               </form>
             </>
           ) : (

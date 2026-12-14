@@ -1,6 +1,6 @@
 # StockPilot – Inventory & Sales Management
 
-A web app for shops that sell **mobiles, tablets, laptops, accessories, construction material (iron, cement, sand, bricks) and furniture (sofa, bed, table, chair…)** – or anything else.
+A web app for shops that sell **construction material (Iron, Cement) and furniture (Sofa, Bed, Table, Chair)**. Categories can be added, renamed and deleted from the app.
 
 ## Features
 
@@ -9,18 +9,20 @@ A web app for shops that sell **mobiles, tablets, laptops, accessories, construc
 | **Dashboard** | Sales today / this month / this year (revenue, profit, invoices, units), sales trend chart (daily · monthly · yearly), revenue by category, top sellers, stock value |
 | **Re-order alerts** 🔔 | Warns **in advance** before an item runs out. Uses the last 30 days of sales speed + the supplier's delivery time to predict the run-out date, the "order-by" date and a suggested order quantity. Shows quantity already **on order**. Badge count in the menu. |
 | **Purchase orders** 📋 | One click on the alerts page creates draft purchase orders, **one per supplier**. Edit qty/cost → *Mark as ordered* → **send to supplier on WhatsApp** or print → *Goods received* adds everything to stock automatically. |
-| **Suppliers** 🏭 | Supplier list with phone/WhatsApp, GSTIN, address, purchase value for the last 12 months. Each product can have a default supplier. |
-| **Billing (New sale)** 🧾 | Search or **scan a barcode** (USB barcode scanners work out of the box), qty/price, **bill discount**, Cash/UPI/Card/Credit, **IMEI / serial numbers** per item. Stock is reduced automatically and can never go negative. |
+| **Suppliers** | Supplier list with phone/WhatsApp, GSTIN, address, purchase value for the last 12 months. Each product can have a default supplier. |
+| **Billing (New sale)** | Search or **scan a barcode** (USB barcode scanners work out of the box), qty/price, **bill discount**, Cash/UPI/Card/Credit, optional **serial / warranty numbers** per item. Stock is reduced automatically and can never go negative. |
 | **GST invoice** | Shop name/address/GSTIN, HSN codes, GST % per item, CGST/SGST summary, discount, **UPI payment QR code** with the exact amount, printable, **"Send on WhatsApp"** to the customer. |
-| **Warranty lookup** | Search sales by **IMEI / serial number**, invoice no., customer name or phone. |
+| **Warranty lookup** | Search sales by **serial number**, invoice no., customer name or phone. |
 | **Customers** 👥 | Built automatically from bills: number of visits, total spent, first/last purchase, WhatsApp button. |
 | **Products** | SKU, barcode, brand, HSN, GST rate, unit (pcs, bag, ton, kg…), cost & selling price, minimum stock, supplier delivery days, default supplier. Filter by category/status. **Export stock to Excel (CSV).** |
 | **Categories** | Two levels: main category → sub-category (e.g. *Construction → Iron, Cement*; *Furniture → Sofa, Bed, Table, Chair*). |
 | **Stock in** | Record stock received (qty, cost, supplier, bill no). Stock correction after a physical count. |
-| **Reports** | Daily (30 days), monthly (12 months), yearly (5 years) + by category + top products. **Export** summary or every sold line (with GST, profit, IMEI) to Excel/CSV. |
+| **Reports** | Daily (30 days), monthly (12 months), yearly (5 years) + by category + top products. **Export** summary or every sold line (with GST, profit, serial no.) to Excel/CSV. |
 | **Staff & users** 🔑 | Owner + any number of staff logins. Each bill records who made it. |
-| **Shop settings** ⚙️ | Shop name, address, phone, GSTIN, UPI ID, invoice footer – no code change needed. |
-| Mobile friendly | Works on phone, tablet and laptop browsers. |
+| **Shop settings** | Shop name, address, phone, GSTIN, UPI ID, invoice footer – no code change needed. |
+| Mobile friendly | Works on phone, tablet and laptop browsers; tables show 10 rows per page with Next / Previous. |
+| Add / Edit / Delete | Categories, products, stock entries, bills (customer & payment), suppliers, purchase orders and users can all be added, edited and deleted (with a confirmation). |
+| Fast | Server region pinned to Singapore (`vercel.json`), cached menu data, instant loading skeletons. |
 
 ### Roles
 
