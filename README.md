@@ -92,7 +92,7 @@ Later you can reload fresh demo data any time from **Shop Settings → Demo data
 | `SEED_DEMO_DATA` | `true` for the demo, `false` (or remove) for a real shop |
 
 4. Click **Deploy**.
-5. **Settings → Functions → Function Region** → pick the same region as Neon (Singapore = `sin1`), then **Deployments → ⋯ → Redeploy**. The build runs `prisma migrate deploy` automatically, so future schema changes apply themselves.
+5. **Settings → Functions → Function Region** → pick the same region as Neon (Singapore = `sin1`), then **Deployments → ⋯ → Redeploy**.
 6. Open the `https://<project>.vercel.app` URL and log in.
 
 > Health check: `https://<your-app>/api/health` returns `{"ok":true}` when the DB is reachable.
