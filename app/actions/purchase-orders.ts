@@ -57,10 +57,12 @@ export async function addPOItem(form: FormData) {
   await requireAdmin();
   const orderId = Number(form.get("orderId"));
   const productId = Number(form.get("productId"));
-  const quantity = Math.max(1, Math.floor(Number(form.get("quantity") || 1)));
+  const entered = Math.max(1, Math.floor(Number(form.get("quantity") || 1)));
   await assertDraft(orderId);
   const p = await prisma.product.findUnique({ where: { id: productId } });
   if (!p) return;
+  // "alt" = quantity typed in the product's bigger unit (e.g. ton), stored in the base unit
+  const quantity = form.get("uom") === "alt" && p.altUnit && p.altFactor && p.altFactor > 1 ? entered * p.altFactor : entered;
   const existing = await prisma.purchaseOrderItem.findFirst({ where: { orderId, productId } });
   if (existing) await prisma.purchaseOrderItem.update({ where: { id: existing.id }, data: { quantity: existing.quantity + quantity } });
   else await prisma.purchaseOrderItem.create({ data: { orderId, productId, quantity, unitCost: p.costPrice } });

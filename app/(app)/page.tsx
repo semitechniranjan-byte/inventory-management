@@ -4,22 +4,37 @@ import SalesChart from "@/components/SalesChart";
 import CategoryChart from "@/components/CategoryChart";
 import { PageHeader, StatTile, StatusBadge, Tabs } from "@/components/ui";
 import { getProductInsights } from "@/lib/inventory";
+import { prisma } from "@/lib/prisma";
+import { supplierBalances } from "@/lib/supplier-dues";
 import { PERIOD_LABEL, salesByCategory, salesKpis, salesSeries, topProducts, type Period } from "@/lib/reports";
 import { date, money, num } from "@/lib/format";
 
 const PERIODS: Period[] = ["day", "month", "year"];
 
+const TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const sp = await searchParams;
   const period: Period = PERIODS.includes(sp.period as Period) ? (sp.period as Period) : "day";
 
-  const [kpis, series, byCat, top, insights] = await Promise.all([
+  const [kpis, series, byCat, top, insights, [dues], supBal, [collected]] = await Promise.all([
     salesKpis(),
     salesSeries(period),
     salesByCategory(period),
     topProducts(period, 6),
     getProductInsights(),
+    prisma.$queryRaw<{ due: number; customers: bigint }[]>`
+      SELECT COALESCE(SUM(total - returned - paid), 0)::float AS due,
+             COUNT(DISTINCT COALESCE("customerPhone", lower("customerName"), id::text))::bigint AS customers
+      FROM "Sale" WHERE total - returned - paid > 0.009`,
+    supplierBalances(),
+    prisma.$queryRaw<{ amount: number }[]>`
+      SELECT COALESCE(SUM(p.amount), 0)::float AS amount FROM "Payment" p JOIN "Sale" s ON s.id = p."saleId"
+      WHERE p.amount > 0 AND ((p."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ((now() AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date
+        AND ((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date < ((now() AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date`,
   ]);
+  const supplierDue = [...supBal.values()].reduce((a, b) => a + Math.max(0, b.due), 0);
+  const suppliersOwed = [...supBal.values()].filter((b) => b.due > 0.009).length;
 
   const alerts = insights.filter((p) => p.status !== "ok");
   const out = insights.filter((p) => p.status === "out").length;
@@ -50,9 +65,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           sub={<span className={out ? "font-medium text-[#b42324]" : ""}>{out} out of stock</span>}
         />
         <StatTile label="Products" value={num(insights.length)} href="/products" sub="active items" />
-        <StatTile label="Units in stock" value={num(unitsInStock)} sub="across all products" />
-        <StatTile label="Stock value (cost)" value={money(stockValue)} />
-        <StatTile label="Units sold (30 days)" value={num(sold30)} />
+        <StatTile label="Stock value (cost)" value={money(stockValue)} sub={`${num(unitsInStock)} units · ${num(sold30)} sold in 30 days`} />
+        <StatTile label="Customer dues" value={money(dues.due)} href="/dues" sub={<>{num(Number(dues.customers))} customers{collected.amount > 0 ? <> · <span className="text-emerald-700">{money(collected.amount)} collected today</span></> : ""}</>} />
+        <StatTile label="To pay suppliers" value={money(supplierDue)} href="/suppliers" sub={`${num(suppliersOwed)} supplier${suppliersOwed === 1 ? "" : "s"}`} />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">

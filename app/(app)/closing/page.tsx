@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CashCloseForm from "@/components/CashCloseForm";
 import { Banknote, ChevronLeft, ChevronRight, CreditCard, HandCoins, Smartphone } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
@@ -20,7 +21,7 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
   const today = localDay(new Date());
   const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;
 
-  const [bills, allPayments, supPay, shop] = await Promise.all([
+  const [bills, allPayments, supPay, shop, cash] = await Promise.all([
     prisma.$queryRaw<{ id: number; invoiceNo: string; customerName: string | null; total: number; paid: number; discount: number; tax: number; createdAt: Date }[]>`
       SELECT id, "invoiceNo", "customerName", (total - returned)::float AS total, paid::float, discount::float, "taxTotal"::float AS tax, "createdAt"
       FROM "Sale" WHERE (("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ${day}::date ORDER BY "createdAt"`,
@@ -34,6 +35,7 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
       FROM "SupplierPayment" p JOIN "Supplier" s ON s.id = p."supplierId"
       WHERE ((p."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ${day}::date ORDER BY p."createdAt"`,
     getSettingsCached(),
+    prisma.cashClose.findUnique({ where: { day } }),
   ]);
   const payments = allPayments.filter((p) => p.amount > 0);
   const refunds = allPayments.filter((p) => p.amount < 0);
@@ -82,6 +84,16 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Old dues collected</div><div className="tabular mt-1 text-2xl font-semibold">{money(collected - fromToday)}</div><div className="text-xs text-ink-2">{num(oldDues.length)} payments</div></div>
       </div>
 
+      <CashCloseForm
+        key={day}
+        day={day}
+        cashIn={byMode("Cash")}
+        cashOut={outByMode("Cash")}
+        opening={Number(cash?.opening ?? 0)}
+        counted={cash?.counted == null ? null : Number(cash.counted)}
+        note={cash?.note ?? null}
+        by={cash?.updatedBy ?? null}
+      />
       <div className="card mb-4 p-4">
         <h2 className="mb-3 font-semibold">Money received by payment type</h2>
         <div className="grid gap-3 sm:grid-cols-3">

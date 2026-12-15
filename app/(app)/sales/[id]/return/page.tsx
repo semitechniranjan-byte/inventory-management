@@ -21,6 +21,8 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
         items={sale.items.map((i, idx) => ({
           id: i.id, name: i.product.name, unit: i.product.unit, sold: i.quantity, left: i.quantity - i.returnedQty,
           perUnit: Number(i.lineTotal) / i.quantity,
+          altUnit: i.product.altUnit && i.product.altFactor && i.product.altFactor > 1 ? i.product.altUnit : null,
+          altFactor: i.product.altUnit && i.product.altFactor && i.product.altFactor > 1 ? i.product.altFactor : null,
           billed: `${billed[idx].qty} ${billed[idx].unit}${billed[idx].baseNote ? ` (${billed[idx].baseNote})` : ""}`,
         }))}
       />

@@ -4,6 +4,7 @@ import { deleteSale } from "@/app/actions/sales";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { dateTime, money, num } from "@/lib/format";
 import { getSession } from "@/lib/session";
 import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
@@ -11,16 +12,28 @@ import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 const ICON = "inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-slate-100 hover:text-ink";
 
 
-export default async function Sales({ searchParams }: { searchParams: Promise<{ q?: string; from?: string; to?: string; page?: string }> }) {
+export default async function Sales({ searchParams }: { searchParams: Promise<{ q?: string; from?: string; to?: string; page?: string; status?: string; by?: string }> }) {
   const sp = await searchParams;
   const page = pageNumber(sp.page);
+  const status = ["unpaid", "partly", "paid"].includes(sp.status ?? "") ? sp.status! : "";
+  // payment status compares columns, so find those bill ids first
+  const statusIds = status
+    ? (await prisma.$queryRaw<{ id: number }[]>`
+        SELECT id FROM "Sale" WHERE ${
+          status === "paid" ? Prisma.sql`total - returned - paid <= 0.009`
+          : status === "unpaid" ? Prisma.sql`total - returned - paid > 0.009 AND paid <= 0.009`
+          : Prisma.sql`total - returned - paid > 0.009 AND paid > 0.009`}`).map((r) => r.id)
+    : null;
   const where = {
+    ...(statusIds ? { id: { in: statusIds } } : {}),
+    ...(sp.by ? { createdBy: sp.by } : {}),
     ...(sp.q ? { OR: [{ invoiceNo: { contains: sp.q, mode: "insensitive" as const } }, { customerName: { contains: sp.q, mode: "insensitive" as const } }, { customerPhone: { contains: sp.q } }, { items: { some: { serials: { contains: sp.q, mode: "insensitive" as const } } } }] } : {}),
     ...(sp.from || sp.to
       ? { createdAt: { ...(sp.from ? { gte: new Date(`${sp.from}T00:00:00+05:30`) } : {}), ...(sp.to ? { lte: new Date(`${sp.to}T23:59:59+05:30`) } : {}) } }
       : {}),
   };
   const isAdmin = (await getSession())?.role === "ADMIN";
+  const staff = (await prisma.sale.findMany({ distinct: ["createdBy"], select: { createdBy: true }, where: { createdBy: { not: null } } })).map((x) => x.createdBy!).sort();
   const [sales, count, sum] = await Promise.all([
     prisma.sale.findMany({ where, orderBy: { createdAt: "desc" }, take: PER_PAGE, skip: (page - 1) * PER_PAGE, include: { _count: { select: { items: true } } } }),
     prisma.sale.count({ where }),
@@ -34,8 +47,18 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
         <div className="col-span-2 md:min-w-48 md:flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Invoice, customer or phone" className="input" /></div>
         <div><label className="label">From</label><input type="date" name="from" defaultValue={sp.from} className="input w-full" /></div>
         <div><label className="label">To</label><input type="date" name="to" defaultValue={sp.to} className="input w-full" /></div>
+        <div><label className="label">Payment</label>
+          <select name="status" defaultValue={status} className="input w-full">
+            <option value="">All bills</option><option value="unpaid">Unpaid</option><option value="partly">Partly paid</option><option value="paid">Fully paid</option>
+          </select>
+        </div>
+        <div><label className="label">Billed by</label>
+          <select name="by" defaultValue={sp.by ?? ""} className="input w-full">
+            <option value="">Everyone</option>{staff.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </div>
         <button className="btn-ghost">Filter</button>
-        {(sp.q || sp.from || sp.to) && <Link href="/sales" className="btn-ghost">Clear</Link>}
+        {(sp.q || sp.from || sp.to || status || sp.by) && <Link href="/sales" className="btn-ghost">Clear</Link>}
       </form>
       <div className="card overflow-x-auto">
         <ul className="divide-y divide-black/5 md:hidden">
@@ -97,7 +120,7 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
           </tbody>
         </table>
         {!sales.length && <p className="p-8 text-center text-sm text-ink-2">No sales found.</p>}
-        <Pagination page={page} total={count} params={{ q: sp.q, from: sp.from, to: sp.to }} />
+        <Pagination page={page} total={count} params={{ q: sp.q, from: sp.from, to: sp.to, status, by: sp.by }} />
       </div>
     </>
   );

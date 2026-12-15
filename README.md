@@ -153,3 +153,14 @@ middleware.ts       redirects to /login when not signed in
 - **Sales return:** on a bill, "Return items". Stock goes back up; the value is taken off udhaar first and the rest is refunded (shown in Daily Closing). Reports are net of returns.
 - **Bigger unit:** on a product set e.g. "ton = 20 bag". Billing and Stock In can then use either unit; stock is kept in the base unit.
 - **Supplier dues:** Suppliers & Dues shows the balance to pay for each supplier (stock received at cost + old balance − payments), with a khata page and "Pay supplier". Stock In can record a payment too.
+
+### Editing and everyday improvements
+- **Edit bill** (owner): change items, quantities, rates or discount; stock is adjusted. Bills with returns must have the returns undone first.
+- **Edit / copy quotation**, customer **GSTIN and address** on bills and quotations, and a **shop logo** (Shop Settings).
+- **Dues:** receive one payment for all of a customer's bills; the oldest bill is cleared first.
+- **Returns** can be entered in the bigger unit (e.g. ton). **Purchase orders** can add items in the bigger unit.
+- **Sales list** filters by payment status (unpaid / partly / paid) and by who billed.
+- **Update prices** (Products → Update prices): edit many prices at once, change a category by %, or import a CSV with SKU / Cost price / Selling price.
+- **Daily closing:** cash drawer check (opening cash, counted cash, difference).
+- **Dashboard:** customer dues and amount to pay suppliers. Phone billing keeps the total and save button at the bottom.
+

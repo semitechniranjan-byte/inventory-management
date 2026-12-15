@@ -18,7 +18,7 @@ export default function SupplierPaymentForm({ supplierId, due }: { supplierId: n
     <form ref={ref} action={action} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="label">Amount paid (₹) *</label><input name="amount" type="number" min={1} step="0.01" required defaultValue={due > 0 ? due : undefined} className="input" /></div>
+        <div><label className="label">Amount paid (₹) *</label><input key={due} name="amount" type="number" min={1} step="0.01" required defaultValue={due > 0 ? due : undefined} className="input" /></div>
         <div><label className="label">Paid by</label><select name="mode" className="input"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></div>
       </div>
       <div><label className="label">Note</label><input name="note" className="input" placeholder="e.g. Cheque no., bill no." /></div>

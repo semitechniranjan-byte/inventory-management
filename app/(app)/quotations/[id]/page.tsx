@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Ban, MessageCircle, Plus, ReceiptText, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, Copy, MessageCircle, Pencil, ReceiptText, RotateCcw, Trash2 } from "lucide-react";
 import BillDocument, { docItems } from "@/components/BillDocument";
 import PrintButton from "@/components/PrintButton";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -52,7 +52,8 @@ export default async function QuotationDetail({ params, searchParams }: { params
         <PrintButton fileName={q.quoteNo} />
         <PrintButton fileName={q.quoteNo} pdf />
         <a href={waLink(q.customerPhone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> Send on WhatsApp</a>
-        <Link href="/quotations/new" className="btn-ghost"><Plus className="h-4 w-4" /> New</Link>
+        {q.status !== "CONVERTED" && <Link href={`/quotations/${q.id}/edit`} className="btn-ghost"><Pencil className="h-4 w-4" /> Edit</Link>}
+        <Link href={`/quotations/new?from=${q.id}`} className="btn-ghost"><Copy className="h-4 w-4" /> Copy</Link>
         <div className="ml-auto flex gap-2">
           {q.status !== "CONVERTED" && (
             <form action={setQuotationStatus}>
@@ -77,7 +78,7 @@ export default async function QuotationDetail({ params, searchParams }: { params
         title="Quotation"
         subtitle={`Valid till ${date(validTill(q))}`}
         partyLabel="Quotation for"
-        party={{ name: q.customerName ?? "Customer", phone: q.customerPhone }}
+        party={{ name: q.customerName ?? "Customer", phone: q.customerPhone, gstin: q.customerGstin, address: q.customerAddress }}
         meta={[
           { label: "Quotation no.", value: <span className="font-semibold">{q.quoteNo}</span> },
           { label: "Date", value: dateTime(q.createdAt) },

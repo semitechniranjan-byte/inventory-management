@@ -1,4 +1,4 @@
-import { Download, Pencil, Plus, Trash2, Truck } from "lucide-react";
+import { Download, Pencil, Plus, Trash2, Truck, IndianRupee } from "lucide-react";
 import Thumb from "@/components/Thumb";
 import ConfirmButton from "@/components/ConfirmButton";
 import { deleteProduct } from "@/app/actions/products";
@@ -42,7 +42,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
       <PageHeader
         title="Products"
         subtitle={`${list.length} of ${all.length} items`}
-        actions={isAdmin ? <><a href="/api/export/products" className="btn-ghost"><Download className="h-4 w-4" /> Export stock</a><Link href="/products/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link></> : undefined}
+        actions={isAdmin ? <><Link href="/products/prices" className="btn-ghost"><IndianRupee className="h-4 w-4" /> Update prices</Link><a href="/api/export/products" className="btn-ghost"><Download className="h-4 w-4" /> Export stock</a><Link href="/products/new" className="btn-primary"><Plus className="h-4 w-4" /> Add product</Link></> : undefined}
       />
       <form className="card mb-4 flex flex-wrap items-end gap-3 p-3">
         <div className="min-w-48 flex-1">

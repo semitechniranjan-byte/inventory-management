@@ -57,3 +57,12 @@ export function priceLines<T extends P>(products: T[], items: CartItem[], discou
 export function billedQty(i: { quantity: number; unitQty?: unknown; unitLabel?: string | null }, baseUnit: string) {
   return i.unitLabel && i.unitQty != null ? { qty: Number(i.unitQty), unit: i.unitLabel, base: `${i.quantity} ${baseUnit}` } : { qty: i.quantity, unit: baseUnit, base: null };
 }
+
+/** Cart lines for the billing screen from saved bill / quotation items (rate before the bill discount). */
+export function linesFromItems(items: { productId: number; quantity: number; unitPrice: unknown; unitQty?: unknown; unitLabel?: string | null; serials?: string | null }[]) {
+  return items.map((i) => {
+    const alt = !!(i.unitLabel && i.unitQty != null && Number(i.unitQty) > 0);
+    const qty = alt ? Number(i.unitQty) : i.quantity;
+    return { productId: i.productId, quantity: qty, unitPrice: r2((Number(i.unitPrice) * i.quantity) / qty), serials: i.serials ?? "", alt };
+  });
+}

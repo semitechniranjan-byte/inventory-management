@@ -4,16 +4,18 @@ import { X, ShoppingCart } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSale } from "@/app/actions/sales";
-import { createQuotation } from "@/app/actions/quotations";
+import { createQuotation, updateQuotation } from "@/app/actions/quotations";
+import { updateSaleItems } from "@/app/actions/sales";
 import { money } from "@/lib/format";
 import Thumb from "@/components/Thumb";
 
 type Prod = { id: number; name: string; sku: string; barcode: string | null; brand: string | null; unit: string; altUnit: string | null; altFactor: number | null; stock: number; sellPrice: number; gstRate: number; category: string; serialTracked: boolean; photo: string | null };
 export type Line = { productId: number; quantity: number; unitPrice: number; serials: string; alt: boolean };
-export type SaleInitial = { customerName?: string; customerPhone?: string; discount?: number; lines?: Line[]; quoteId?: number; quoteNo?: string };
+export type SaleInitial = { customerName?: string; customerPhone?: string; customerGstin?: string; customerAddress?: string; discount?: number; lines?: Line[]; quoteId?: number; quoteNo?: string; editQuoteId?: number; editSaleId?: number; invoiceNo?: string; validDays?: number; note?: string };
 
-export default function SaleForm({ products, mode = "sale", initial }: { products: Prod[]; mode?: "sale" | "quote"; initial?: SaleInitial }) {
+export default function SaleForm({ products, mode = "sale", initial }: { products: Prod[]; mode?: "sale" | "quote" | "edit"; initial?: SaleInitial }) {
   const quote = mode === "quote";
+  const editing = mode === "edit";
   const router = useRouter();
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<Line[]>(initial?.lines ?? []);
@@ -21,8 +23,11 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
   const [customerPhone, setCustomerPhone] = useState(initial?.customerPhone ?? "");
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [discount, setDiscount] = useState(initial?.discount ?? 0);
-  const [validDays, setValidDays] = useState(15);
-  const [note, setNote] = useState("");
+  const [validDays, setValidDays] = useState(initial?.validDays ?? 15);
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [customerGstin, setCustomerGstin] = useState(initial?.customerGstin ?? "");
+  const [customerAddress, setCustomerAddress] = useState(initial?.customerAddress ?? "");
+  const [moreCustomer, setMoreCustomer] = useState(!!(initial?.customerGstin || initial?.customerAddress));
   const [udhaar, setUdhaar] = useState(false);
   const [paidNow, setPaidNow] = useState("");
   const [showSerial, setShowSerial] = useState<Set<number>>(new Set());
@@ -67,16 +72,25 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
   const due = Math.round((total - paid) * 100) / 100;
   const needsCustomer = udhaar && due > 0 && !customerName.trim() && !customerPhone.trim();
 
+  const label = quote ? (initial?.editQuoteId ? "Save changes" : "Save quotation") : editing ? "Save changes" : "Complete sale";
   const submit = () => {
     setError(null);
     start(async () => {
+      const customer = { customerName, customerPhone, customerGstin, customerAddress };
+      if (editing && initial?.editSaleId) {
+        const r = await updateSaleItems(initial.editSaleId, { ...customer, discount: disc, items: lines });
+        if (r.error) setError(r.error);
+        else router.push(`/sales/${initial.editSaleId}?edited=1`);
+        return;
+      }
       if (quote) {
-        const r = await createQuotation({ customerName, customerPhone, discount: disc, items: lines, validDays, note });
+        const input = { ...customer, discount: disc, items: lines, validDays, note };
+        const r = initial?.editQuoteId ? await updateQuotation(initial.editQuoteId, input) : await createQuotation(input);
         if (r.error) setError(r.error);
         else router.push(`/quotations/${r.id}?new=1`);
         return;
       }
-      const r = await createSale({ customerName, customerPhone, paymentMode, discount: disc, items: lines, paidNow: udhaar ? paid : undefined, quoteId: initial?.quoteId });
+      const r = await createSale({ ...customer, paymentMode, discount: disc, items: lines, paidNow: udhaar ? paid : undefined, quoteId: initial?.quoteId });
       if (r.error) setError(r.error);
       else router.push(`/sales/${r.id}?new=1`);
     });
@@ -196,16 +210,25 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
       </div>
 
       <div className="card h-fit space-y-3 p-4">
-        <h2 className="font-semibold">{quote ? "Quotation" : "Bill"}</h2>
+        <h2 className="font-semibold">{quote ? (initial?.editQuoteId ? "Edit quotation" : "Quotation") : editing ? `Edit bill ${initial?.invoiceNo ?? ""}` : "Bill"}</h2>
+        {editing && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Stock is adjusted for the changes when you save. Payments already received stay as they are.</p>}
         {initial?.quoteNo && <p className="rounded-lg bg-brand/10 px-3 py-2 text-xs text-brand">Billing from quotation {initial.quoteNo}. Check prices and stock, then complete the sale.</p>}
         <div><label className="label">Customer name</label><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="input" placeholder="Optional" /></div>
         <div><label className="label">Phone</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="input" placeholder="Optional" /></div>
+        {moreCustomer ? (
+          <div className="space-y-3 rounded-lg border border-black/10 p-3">
+            <div><label className="label">Customer GSTIN</label><input value={customerGstin} onChange={(e) => setCustomerGstin(e.target.value.toUpperCase())} maxLength={15} className="input" placeholder="For business customers" /></div>
+            <div><label className="label">Address / site</label><input value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="input" placeholder="Optional" /></div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setMoreCustomer(true)} className="text-xs font-medium text-brand hover:underline">+ Add customer GSTIN / address</button>
+        )}
         {quote ? (
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <div><label className="label">Valid for (days)</label><input type="number" min={1} max={365} value={validDays} onChange={(e) => setValidDays(Math.max(1, Number(e.target.value) || 1))} className="input" /></div>
             <div><label className="label">Note</label><input value={note} onChange={(e) => setNote(e.target.value)} className="input" placeholder="e.g. Delivery extra" /></div>
           </div>
-        ) : (<>
+        ) : editing ? null : (<>
         <div>
           <label className="label">Payment</label>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
@@ -250,9 +273,22 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {overStock && <p className="text-xs text-[#b42324]">Some quantities are more than available stock.</p>}
         <button onClick={submit} disabled={pending || !lines.length || overStock || needsCustomer} className="btn-primary w-full py-2.5">
-          {pending ? "Saving…" : quote ? "Save quotation" : "Complete sale"}
+          {pending ? "Saving…" : label}
         </button>
       </div>
+      {/* Phone: total and the save button always in reach while scrolling a long bill */}
+      {lines.length > 0 && (
+        <>
+          <div className="h-16 lg:hidden" aria-hidden />
+          <div className="fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 border-t border-black/10 bg-white/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] text-ink-2">{lines.length} {lines.length === 1 ? "item" : "items"}{!quote && udhaar ? ` · due ${money(due)}` : ""}</div>
+              <div className="tabular text-lg font-semibold leading-tight">{money(total)}</div>
+            </div>
+            <button onClick={submit} disabled={pending || overStock || needsCustomer} className="btn-primary px-5 py-2.5">{pending ? "Saving…" : label}</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

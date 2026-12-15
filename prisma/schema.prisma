@@ -64,27 +64,29 @@ model Product {
 }
 
 model Sale {
-  id            Int          @id @default(autoincrement())
-  invoiceNo     String       @unique
-  customerName  String?
-  customerPhone String?
-  paymentMode   String       @default("Cash")
+  id              Int          @id @default(autoincrement())
+  invoiceNo       String       @unique
+  customerName    String?
+  customerPhone   String?
+  customerGstin   String?
+  customerAddress String?
+  paymentMode     String       @default("Cash")
   /// amount before bill discount
-  subtotal      Decimal      @default(0) @db.Decimal(14, 2)
-  discount      Decimal      @default(0) @db.Decimal(14, 2)
+  subtotal        Decimal      @default(0) @db.Decimal(14, 2)
+  discount        Decimal      @default(0) @db.Decimal(14, 2)
   /// GST included in total
-  taxTotal      Decimal      @default(0) @db.Decimal(14, 2)
-  total         Decimal      @db.Decimal(14, 2)
+  taxTotal        Decimal      @default(0) @db.Decimal(14, 2)
+  total           Decimal      @db.Decimal(14, 2)
   /// Paid so far (at billing + later payments). total - paid = udhaar (balance due).
-  paid          Decimal      @default(0) @db.Decimal(14, 2)
+  paid            Decimal      @default(0) @db.Decimal(14, 2)
   /// Value of items returned. Net bill = total - returned; due = total - returned - paid.
-  returned      Decimal      @default(0) @db.Decimal(14, 2)
-  createdBy     String?
-  createdAt     DateTime     @default(now())
-  items         SaleItem[]
-  payments      Payment[]
-  returns       SaleReturn[]
-  quotation     Quotation?
+  returned        Decimal      @default(0) @db.Decimal(14, 2)
+  createdBy       String?
+  createdAt       DateTime     @default(now())
+  items           SaleItem[]
+  payments        Payment[]
+  returns         SaleReturn[]
+  quotation       Quotation?
 
   @@index([createdAt])
 }
@@ -256,22 +258,24 @@ model SaleReturnItem {
 
 /// Price quotation / estimate. OPEN -> CONVERTED (bill made) or CANCELLED.
 model Quotation {
-  id            Int             @id @default(autoincrement())
-  quoteNo       String          @unique
-  customerName  String?
-  customerPhone String?
-  subtotal      Decimal         @default(0) @db.Decimal(14, 2)
-  discount      Decimal         @default(0) @db.Decimal(14, 2)
-  taxTotal      Decimal         @default(0) @db.Decimal(14, 2)
-  total         Decimal         @db.Decimal(14, 2)
-  validDays     Int             @default(15)
-  note          String?
-  status        String          @default("OPEN")
-  saleId        Int?            @unique
-  sale          Sale?           @relation(fields: [saleId], references: [id], onDelete: SetNull)
-  createdBy     String?
-  createdAt     DateTime        @default(now())
-  items         QuotationItem[]
+  id              Int             @id @default(autoincrement())
+  quoteNo         String          @unique
+  customerName    String?
+  customerPhone   String?
+  customerGstin   String?
+  customerAddress String?
+  subtotal        Decimal         @default(0) @db.Decimal(14, 2)
+  discount        Decimal         @default(0) @db.Decimal(14, 2)
+  taxTotal        Decimal         @default(0) @db.Decimal(14, 2)
+  total           Decimal         @db.Decimal(14, 2)
+  validDays       Int             @default(15)
+  note            String?
+  status          String          @default("OPEN")
+  saleId          Int?            @unique
+  sale            Sale?           @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  createdBy       String?
+  createdAt       DateTime        @default(now())
+  items           QuotationItem[]
 
   @@index([createdAt])
 }
@@ -291,4 +295,14 @@ model QuotationItem {
   unitLabel   String?
 
   @@index([quotationId])
+}
+
+/// Cash drawer count for a day (shop local date, YYYY-MM-DD).
+model CashClose {
+  day       String   @id
+  opening   Decimal  @default(0) @db.Decimal(14, 2)
+  counted   Decimal? @db.Decimal(14, 2)
+  note      String?
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }

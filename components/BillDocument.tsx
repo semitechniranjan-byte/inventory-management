@@ -14,7 +14,7 @@ export default function BillDocument({
   shop, title, subtitle, party, partyLabel, meta, items, subtotal, discount, tax, total, afterTotal, upiQr, note,
 }: {
   shop: Settings; title: string; subtitle?: string; partyLabel: string;
-  party: { name: string; phone?: string | null };
+  party: { name: string; phone?: string | null; gstin?: string | null; address?: string | null };
   meta: { label: string; value: ReactNode }[];
   items: DocItem[]; subtotal: number; discount: number; tax: number; total: number;
   afterTotal?: ReactNode; upiQr?: string | null; note?: string | null;
@@ -29,11 +29,15 @@ export default function BillDocument({
   return (
     <div className="card overflow-hidden print:rounded-none print:border-0 print:shadow-none [print-color-adjust:exact]">
       <div className="flex flex-wrap items-start justify-between gap-4 bg-[#0b1f3a] px-6 py-5 text-white sm:px-8">
-        <div>
+        <div className="flex items-start gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {shop.logo && <img src={shop.logo} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain p-1" />}
+          <div>
           <div className="text-2xl font-semibold tracking-tight">{shop.shopName}</div>
           {shop.address && <div className="mt-1 max-w-sm text-xs text-white/70">{shop.address}</div>}
           <div className="text-xs text-white/70">{[shop.phone, shop.email].filter(Boolean).join(" · ")}</div>
           {shop.gstin && <div className="mt-1 text-xs text-white/90">GSTIN: <span className="font-medium">{shop.gstin}</span></div>}
+          </div>
         </div>
         <div className="text-right">
           <div className="text-xl font-semibold uppercase tracking-[0.2em]">{title}</div>
@@ -46,7 +50,9 @@ export default function BillDocument({
           <div className="rounded-lg border border-black/10 p-4">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-2">{partyLabel}</div>
             <div className="mt-1 text-base font-semibold">{party.name}</div>
+            {party.address && <div className="text-sm text-ink-2">{party.address}</div>}
             {party.phone && <div className="text-sm text-ink-2">{party.phone}</div>}
+            {party.gstin && <div className="mt-1 text-sm">GSTIN: <span className="font-medium">{party.gstin}</span></div>}
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-black/10 p-4 text-sm">
             {meta.map((m) => (

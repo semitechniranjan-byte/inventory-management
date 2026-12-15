@@ -1,5 +1,6 @@
 import { ArrowLeft, Ban, MessageCircle, PackageCheck, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { qtyLabel } from "@/lib/units";
 import { notFound } from "next/navigation";
 import POStatus from "@/components/POStatus";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -26,7 +27,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
   const [po, suppliers, products, shop] = await Promise.all([
     prisma.purchaseOrder.findUnique({ where: { id }, include: { supplier: true, items: { include: { product: true }, orderBy: { id: "asc" } } } }),
     prisma.supplier.findMany({ orderBy: { name: "asc" } }),
-    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, sku: true, stock: true, unit: true } }),
+    prisma.product.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, sku: true, stock: true, unit: true, altUnit: true, altFactor: true } }),
     getSettings(),
   ]);
   if (!po) notFound();
@@ -36,7 +37,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
     `*Purchase order ${po.poNo}*`,
     `From: ${shop.shopName}${shop.phone ? ` (${shop.phone})` : ""}`,
     "",
-    ...po.items.map((i) => `• ${i.product.name} (${i.product.sku}) – ${i.quantity} ${i.product.unit}`),
+    ...po.items.map((i) => `• ${i.product.name} (${i.product.sku}) – ${qtyLabel(i.quantity, i.product)}`),
     "",
     po.note ?? "",
     "Please confirm availability and delivery date. Thank you.",
@@ -110,7 +111,7 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
                   <td className="td"><Link href={`/products/${i.productId}`} className="font-medium hover:underline">{i.product.name}</Link><div className="text-xs text-ink-2">{i.product.sku}</div></td>
                   <td className="td tabular hidden text-right text-ink-2 md:table-cell">{num(i.product.stock)} {i.product.unit}</td>
                   <td className="td tabular text-right">
-                    {draft ? <input name={`qty_${i.id}`} type="number" min={0} defaultValue={i.quantity} className="input w-20 text-right md:w-24" /> : `${num(i.quantity)} ${i.product.unit}`}
+                    {draft ? <><input name={`qty_${i.id}`} type="number" min={0} defaultValue={i.quantity} className="input ml-auto w-20 text-right md:w-24" /><div className="mt-0.5 text-[11px] text-ink-2">{qtyLabel(i.quantity, i.product)}</div></> : qtyLabel(i.quantity, i.product)}
                   </td>
                   <td className="td tabular text-right">
                     {draft ? <input name={`cost_${i.id}`} type="number" min={0} step="0.01" defaultValue={Number(i.unitCost)} className="input w-24 text-right md:w-32" /> : money2(Number(i.unitCost))}
@@ -140,10 +141,18 @@ export default async function PODetail({ params }: { params: Promise<{ id: strin
               <label className="label">Add product</label>
               <select name="productId" required className="input" defaultValue="">
                 <option value="" disabled>Select…</option>
-                {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}) – {p.stock} {p.unit} in stock</option>)}
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}) – {p.stock} {p.unit} in stock{p.altUnit && p.altFactor ? ` · 1 ${p.altUnit} = ${p.altFactor} ${p.unit}` : ""}</option>)}
               </select>
             </div>
-            <div className="w-28"><label className="label">Qty</label><input name="quantity" type="number" min={1} defaultValue={1} className="input" /></div>
+            <div className="w-24"><label className="label">Qty</label><input name="quantity" type="number" min={1} defaultValue={1} className="input" /></div>
+            {products.some((p) => p.altUnit && p.altFactor) && (
+              <div className="w-36"><label className="label">Unit</label>
+                <select name="uom" className="input" defaultValue="base">
+                  <option value="base">Base unit</option>
+                  <option value="alt">Bigger unit (ton etc.)</option>
+                </select>
+              </div>
+            )}
             <button className="btn-ghost"><Plus className="h-4 w-4" /> Add</button>
           </form>
         )}

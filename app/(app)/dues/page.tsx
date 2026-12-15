@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSettingsCached } from "@/lib/cache";
 import { waLink } from "@/lib/whatsapp";
 import { date, money, num } from "@/lib/format";
+import CustomerPaymentForm from "@/components/CustomerPaymentForm";
 import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
 export default async function Dues({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
@@ -34,7 +35,7 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ p
 
   return (
     <>
-      <PageHeader title="Dues" subtitle="Money customers still have to pay. Open a bill to receive a payment." />
+      <PageHeader title="Dues" subtitle="Money customers still have to pay. Receive one payment for all of a customer's bills." />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Total dues</div><div className="tabular mt-1 text-2xl font-semibold text-[#b42324]">{money(totalDue)}</div></div>
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Customers</div><div className="tabular mt-1 text-2xl font-semibold">{num(customers.length)}</div><div className="text-xs text-ink-2">{num(bills.length)} unpaid bills</div></div>
@@ -79,8 +80,11 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ p
               </ul>
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.phone && <a href={waLink(c.phone, msg)} target="_blank" rel="noopener noreferrer" className="btn-ghost flex-1 py-1.5 text-sm"><MessageCircle className="h-4 w-4" /> Send reminder</a>}
-                <Link href={`/sales/${c.bills[0].id}`} className="btn-primary flex-1 py-1.5 text-sm"><HandCoins className="h-4 w-4" /> Receive payment</Link>
               </div>
+              <details className="group mt-2">
+                <summary className="btn-primary w-full cursor-pointer list-none justify-center py-1.5 text-sm group-open:hidden"><HandCoins className="h-4 w-4" /> Receive payment</summary>
+                <CustomerPaymentForm billIds={c.bills.map((b) => b.id)} due={Math.round(c.due * 100) / 100} />
+              </details>
             </div>
           );
         })}

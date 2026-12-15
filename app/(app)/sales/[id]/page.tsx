@@ -16,7 +16,7 @@ import { dateTime, money, money2 } from "@/lib/format";
 import BillDocument, { docItems } from "@/components/BillDocument";
 import { deleteReturn } from "@/app/actions/returns";
 
-export default async function SaleDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; returned?: string }> }) {
+export default async function SaleDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; returned?: string; edited?: string }> }) {
   const id = Number((await params).id);
   const sp = await searchParams;
   const isNew = sp.new === "1";
@@ -60,12 +60,14 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
   return (
     <div className="mx-auto max-w-4xl">
       {isNew && <Notice tone="success" className="mb-4 print:hidden">Sale saved and stock updated.{sale.quotation ? ` Quotation ${sale.quotation.quoteNo} marked as billed.` : ""}</Notice>}
+      {sp.edited && <Notice tone="success" className="mb-4 print:hidden">Bill updated and stock adjusted.</Notice>}
       {sp.returned && <Notice tone="success" className="mb-4 print:hidden">Return saved. Items are back in stock{refunded > 0 ? " and the refund is recorded" : ""}.</Notice>}
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <Link href="/sales" className="btn-ghost"><ArrowLeft className="h-4 w-4" /> All sales</Link>
         <Link href="/sales/new" className="btn-primary"><Plus className="h-4 w-4" /> Another sale</Link>
         <PrintButton fileName={sale.invoiceNo} />
         <PrintButton fileName={sale.invoiceNo} pdf />
+        {session?.role === "ADMIN" && !sale.returns.length && <Link href={`/sales/${sale.id}/edit`} className="btn-ghost"><Pencil className="h-4 w-4" /> Edit bill</Link>}
         {canReturn && <Link href={`/sales/${sale.id}/return`} className="btn-ghost"><Undo2 className="h-4 w-4" /> Return items</Link>}
         <a href={waLink(sale.customerPhone, waText)} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> Send on WhatsApp</a>
         {session?.role === "ADMIN" && (
@@ -140,7 +142,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
         title={shop.gstin ? "Tax Invoice" : "Invoice"}
         subtitle="Original for recipient"
         partyLabel="Bill to"
-        party={{ name: sale.customerName ?? "Walk-in customer", phone: sale.customerPhone }}
+        party={{ name: sale.customerName ?? "Walk-in customer", phone: sale.customerPhone, gstin: sale.customerGstin, address: sale.customerAddress }}
         meta={[
           { label: "Invoice no.", value: <span className="font-semibold">{sale.invoiceNo}</span> },
           { label: "Date", value: dateTime(sale.createdAt) },

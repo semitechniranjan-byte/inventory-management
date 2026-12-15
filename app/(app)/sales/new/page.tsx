@@ -2,6 +2,7 @@ import SaleForm, { type SaleInitial } from "@/components/SaleForm";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import { billingProducts } from "@/lib/billing-products";
+import { linesFromItems } from "@/lib/billing";
 
 export default async function NewSale({ searchParams }: { searchParams: Promise<{ quote?: string }> }) {
   const { quote } = await searchParams;
@@ -17,15 +18,9 @@ export default async function NewSale({ searchParams }: { searchParams: Promise<
         customerName: q.customerName ?? "",
         customerPhone: q.customerPhone ?? "",
         discount: Number(q.discount),
-        lines: q.items
-          .filter((i) => active.has(i.productId))
-          .map((i) => {
-            const alt = !!(i.unitLabel && i.unitQty != null);
-            const qty = alt ? Number(i.unitQty) : i.quantity;
-            // price per unit as quoted, before the bill discount
-            const rate = Math.round((Number(i.unitPrice) * i.quantity * 100) / qty) / 100;
-            return { productId: i.productId, quantity: qty, unitPrice: rate, serials: "", alt };
-          }),
+        customerGstin: q.customerGstin ?? "",
+        customerAddress: q.customerAddress ?? "",
+        lines: linesFromItems(q.items.filter((i) => active.has(i.productId))),
       }
     : undefined;
   return (

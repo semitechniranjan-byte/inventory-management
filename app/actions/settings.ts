@@ -13,6 +13,13 @@ export async function saveSettings(_: unknown, form: FormData) {
     const value = String(form.get(f.key) ?? "").trim();
     await prisma.setting.upsert({ where: { key: f.key }, create: { key: f.key, value }, update: { value } });
   }
+  const logo = String(form.get("logo") || "");
+  if (logo) {
+    if (!/^data:image\/(png|jpeg);base64,/.test(logo) || logo.length > 300_000) return { ok: undefined, error: "Logo is too large or not an image" };
+    await prisma.setting.upsert({ where: { key: "logo" }, create: { key: "logo", value: logo }, update: { value: logo } });
+  } else if (form.get("removeLogo") === "1") {
+    await prisma.setting.deleteMany({ where: { key: "logo" } });
+  }
   refreshData();
   return { ok: "Settings saved" };
 }

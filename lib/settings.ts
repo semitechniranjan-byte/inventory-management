@@ -10,13 +10,14 @@ export const SETTING_FIELDS = [
   { key: "invoiceFooter", label: "Invoice footer / terms", placeholder: "Goods once sold will not be taken back…" },
 ] as const;
 
-export type Settings = Record<(typeof SETTING_FIELDS)[number]["key"], string>;
+export type Settings = Record<(typeof SETTING_FIELDS)[number]["key"], string> & { logo: string };
 
 export async function getSettings(): Promise<Settings> {
   const rows = await prisma.setting.findMany();
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const out = {} as Settings;
   for (const f of SETTING_FIELDS) out[f.key] = map[f.key] ?? "";
+  out.logo = map.logo ?? "";
   if (!out.shopName) out.shopName = process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot";
   if (!out.invoiceFooter) out.invoiceFooter = "Thank you for your purchase!";
   return out;
