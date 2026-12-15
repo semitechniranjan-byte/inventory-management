@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Boxes, IndianRupee, Package, Truck } from "lucide-react";
+import { Boxes, Camera, IndianRupee, Package, Truck } from "lucide-react";
 import { saveProduct } from "@/app/actions/products";
 import Notice from "@/components/Notice";
+import PhotoPicker from "@/components/PhotoPicker";
 
 type Cat = { id: number; name: string; children: { id: number; name: string }[] };
 type P = {
   id: number; name: string; sku: string; brand: string | null; categoryId: number; unit: string;
   costPrice: number; sellPrice: number; stock: number; reorderLevel: number; leadTimeDays: number;
   gstRate: number; hsn: string | null; barcode: string | null; supplierId: number | null;
+  photoUrl?: string | null;
 };
 type Sup = { id: number; name: string };
 
@@ -94,6 +96,10 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
               <input name="hsn" defaultValue={p?.hsn ?? ""} className="input" placeholder="7214 TMT · 2523 cement · 9403 furniture" />
             </div>
           </div>
+        </Section>
+
+        <Section icon={Camera} title="Photo" hint="Helps staff pick the right item while billing">
+          <PhotoPicker current={p?.photoUrl ?? null} />
         </Section>
 
         <Section icon={IndianRupee} title="Pricing & GST" hint="Selling price is the MRP including GST">

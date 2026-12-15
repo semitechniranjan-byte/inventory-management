@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, staffCanOpen, verifySessionToken } from "@/lib/auth";
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const session = await verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
   const path = req.nextUrl.pathname;
   const isLogin = path === "/login";
@@ -13,10 +13,10 @@ export async function middleware(req: NextRequest) {
   if (session?.role === "STAFF" && !path.startsWith("/api/") && !staffCanOpen(path)) {
     return NextResponse.redirect(new URL("/sales/new", req.url));
   }
-  if (session?.role === "STAFF" && path.startsWith("/api/")) return new NextResponse("Forbidden", { status: 403 });
+  if (session?.role === "STAFF" && path.startsWith("/api/") && !staffCanOpen(path)) return new NextResponse("Forbidden", { status: 403 });
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|api/health).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|icon-maskable-512.png|apple-touch-icon.png|manifest.webmanifest|api/health).*)"],
 };

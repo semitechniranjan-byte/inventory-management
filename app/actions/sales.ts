@@ -10,6 +10,8 @@ export type SaleInput = {
   customerPhone?: string;
   paymentMode: string;
   discount?: number;
+  /** Amount received now. Missing = full payment; less than the total = the rest is udhaar. */
+  paidNow?: number;
   items: { productId: number; quantity: number; unitPrice: number; serials?: string }[];
 };
 
@@ -19,6 +21,9 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
   const session = await requireSession();
   const items = input.items.filter((i) => i.quantity > 0);
   if (!items.length) return { error: "Add at least one product" };
+  const partPayment = input.paidNow !== undefined && input.paidNow !== null;
+  if (partPayment && !input.customerName?.trim() && !input.customerPhone?.trim())
+    return { error: "For udhaar (balance due), enter the customer's name or phone" };
 
   try {
     const sale = await prisma.$transaction(async (tx) => {
@@ -63,16 +68,22 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
       // Next number after the highest INV-000123 style invoice.
       const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
         SELECT MAX(CAST(SUBSTRING("invoiceNo" FROM 5) AS INTEGER)) AS max FROM "Sale" WHERE "invoiceNo" ~ '^INV-[0-9]+$'`;
+      const billTotal = r2(total);
+      const paid = partPayment ? r2(Math.min(Math.max(0, Number(input.paidNow) || 0), billTotal)) : billTotal;
+      const mode = input.paymentMode && input.paymentMode !== "Credit" ? input.paymentMode : "Cash";
       return tx.sale.create({
         data: {
           invoiceNo: `INV-${String(Number(max ?? 0) + 1).padStart(6, "0")}`,
           customerName: input.customerName?.trim() || null,
           customerPhone: input.customerPhone?.replace(/[^\d+]/g, "") || null,
-          paymentMode: input.paymentMode || "Cash",
+          // "Credit" = nothing paid yet; otherwise how the money received was paid
+          paymentMode: paid === 0 ? "Credit" : mode,
+          paid,
+          payments: paid > 0 ? { create: { amount: paid, mode, createdBy: session.name, note: "At billing" } } : undefined,
           subtotal: r2(gross),
           discount,
           taxTotal: r2(taxTotal),
-          total: r2(total),
+          total: billTotal,
           createdBy: session.name,
           items: { create: lines },
         },
@@ -113,4 +124,39 @@ export async function updateSaleDetails(_: unknown, form: FormData): Promise<{ o
   });
   refreshCachesOnly();
   return { ok: "Saved" };
+}
+
+/** Record money received later against a bill's udhaar (staff and admin). */
+export async function addPayment(_: unknown, form: FormData): Promise<{ ok?: string; error?: string } | null> {
+  const session = await requireSession();
+  const saleId = Number(form.get("saleId"));
+  const amount = r2(Number(form.get("amount")));
+  const mode = String(form.get("mode") || "Cash");
+  const note = String(form.get("note") || "").trim() || null;
+  if (!(amount > 0)) return { error: "Enter the amount received" };
+  const sale = await prisma.sale.findUnique({ where: { id: saleId }, select: { total: true, paid: true } });
+  if (!sale) return { error: "Bill not found" };
+  const due = r2(Number(sale.total) - Number(sale.paid));
+  if (due <= 0) return { error: "This bill is already fully paid" };
+  if (amount > due) return { error: `Only ${due.toLocaleString("en-IN")} is due on this bill` };
+  await prisma.$transaction([
+    prisma.payment.create({ data: { saleId, amount, mode, note, createdBy: session.name } }),
+    prisma.sale.update({ where: { id: saleId }, data: { paid: { increment: amount } } }),
+  ]);
+  refreshCachesOnly();
+  return { ok: amount === due ? "Payment saved – bill is now fully paid" : "Payment saved" };
+}
+
+/** Remove a wrongly entered payment (admin only). */
+export async function deletePayment(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  const p = await prisma.payment.findUnique({ where: { id } });
+  if (!p) return;
+  await prisma.$transaction([
+    prisma.payment.delete({ where: { id } }),
+    prisma.sale.update({ where: { id: p.saleId }, data: { paid: { decrement: p.amount } } }),
+  ]);
+  refreshData();
+  redirect(`/sales/${p.saleId}`);
 }

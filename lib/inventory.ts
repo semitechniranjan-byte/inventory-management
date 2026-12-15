@@ -1,3 +1,4 @@
+import { photoUrl } from "./photo";
 import { prisma } from "./prisma";
 
 export type StockStatus = "out" | "reorder" | "soon" | "ok";
@@ -34,6 +35,7 @@ export type ProductInsight = {
   /** quantity on open (draft or ordered) purchase orders */
   onOrder: number;
   status: StockStatus;
+  photo: string | null;
 };
 
 const DAY = 86_400_000;
@@ -106,6 +108,7 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       categoryName: p.category.name,
       mainCategoryName: p.category.parent?.name ?? p.category.name,
       soldLast30,
+      photo: photoUrl(p),
       ...a,
       onOrder,
       suggestedOrderQty: Math.max(a.suggestedOrderQty - onOrder, 0),

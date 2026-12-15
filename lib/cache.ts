@@ -1,4 +1,4 @@
-import { revalidateTag, unstable_cache } from "next/cache";
+import { unstable_cache, updateTag } from "next/cache";
 import { getAlertCount, getAlerts } from "./inventory";
 import { getSettings } from "./settings";
 
@@ -18,7 +18,7 @@ export const getSettingsCached = unstable_cache(getSettings, ["settings"], { rev
 export function refreshData() {
   // Pages are dynamic (they read the login cookie), so invalidating the cache tag is
   // enough: Next re-renders the current page in the same response.
-  revalidateTag("inventory");
+  updateTag("inventory");
 }
 
 /** For forms that refresh the page themselves (router.refresh()): no server-side

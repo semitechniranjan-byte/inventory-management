@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Bell, Boxes, ClipboardList, Factory, FolderTree, KeyRound, LayoutDashboard, LineChart, LogOut, Menu,
-  Package, ReceiptText, Settings, Truck, Users, Wallet, X, type LucideIcon,
+  Package, ReceiptText, Settings, Truck, Users, Wallet, X, HandCoins, CalendarCheck, Home, MoreHorizontal, Plus, type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import type { AlertItem } from "@/lib/cache";
@@ -17,6 +17,8 @@ const NAV: { title?: string; items: Item[] }[] = [
       { href: "/", label: "Dashboard", icon: LayoutDashboard, admin: true },
       { href: "/sales/new", label: "New Sale", icon: ReceiptText },
       { href: "/sales", label: "Sales", icon: Wallet },
+      { href: "/dues", label: "Udhaar (Dues)", icon: HandCoins },
+      { href: "/closing", label: "Daily Closing", icon: CalendarCheck },
       { href: "/customers", label: "Customers", icon: Users },
     ],
   },
@@ -57,7 +59,7 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-[#0b1f3a] px-3 py-2.5 text-white shadow-sm print:hidden lg:hidden">
+      <div className="safe-top sticky top-0 z-30 bg-[#0b1f3a] print:hidden lg:hidden"><div className="relative flex items-center justify-between px-3 py-2.5 text-white shadow-sm">
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 hover:bg-white/10" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
         <span className="truncate px-2 font-semibold">{shop}</span>
         <button onClick={() => setBell((v) => !v)} className="relative rounded-lg p-2 text-white/90 hover:bg-white/10" aria-label={`${alertCount} stock alerts`} aria-expanded={bell}>
@@ -100,7 +102,24 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
             </div>
           </>
         )}
-      </div>
+      </div></div>
+      {/* Phone: app-style bottom tab bar */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur print:hidden lg:hidden" aria-label="Main">
+        <div className="grid grid-cols-5">
+          {(isAdmin
+            ? [{ href: "/", label: "Home", icon: Home }, { href: "/sales", label: "Sales", icon: Wallet }]
+            : [{ href: "/sales", label: "Sales", icon: Wallet }, { href: "/products", label: "Products", icon: Package }]
+          ).map((t) => <Tab key={t.href} {...t} on={active(t.href)} />)}
+          <Link href="/sales/new" className="flex flex-col items-center justify-center py-1.5" aria-label="New sale">
+            <span className={`-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg ring-4 ring-white ${path === "/sales/new" ? "bg-[#1b64be]" : ""}`}><Plus className="h-6 w-6" /></span>
+            <span className={`mt-0.5 text-[10px] ${path === "/sales/new" ? "font-semibold text-brand" : "text-ink-2"}`}>New sale</span>
+          </Link>
+          <Tab href="/dues" label="Udhaar" icon={HandCoins} on={active("/dues")} />
+          <button onClick={() => setOpen(true)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-ink-2" aria-label="More">
+            <MoreHorizontal className="h-5 w-5" /><span className="text-[10px]">More</span>
+          </button>
+        </div>
+      </nav>
       {open && <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#0b1f3a] text-white shadow-xl transition-transform duration-200 print:hidden lg:w-60 lg:shadow-none lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center gap-2.5 border-b border-white/10 px-5 py-4">
@@ -156,5 +175,14 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
         </div>
       </aside>
     </>
+  );
+}
+
+function Tab({ href, label, icon: Icon, on }: { href: string; label: string; icon: LucideIcon; on: boolean }) {
+  return (
+    <Link href={href} className={`flex flex-col items-center justify-center gap-0.5 py-2 ${on ? "text-brand" : "text-ink-2"}`} aria-current={on ? "page" : undefined}>
+      <Icon className="h-5 w-5" strokeWidth={on ? 2.4 : 2} />
+      <span className={`text-[10px] ${on ? "font-semibold" : ""}`}>{label}</span>
+    </Link>
   );
 }

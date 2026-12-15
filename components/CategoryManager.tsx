@@ -15,9 +15,12 @@ const iconBtn = "inline-flex h-8 w-8 items-center justify-center rounded-md text
 
 function EditableName({ id, name, big }: { id: number; name: string; big?: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState(renameCategory, null);
   const router = useRouter();
-  useEffect(() => { if (state?.ok) { setEditing(false); router.refresh(); } }, [state, router]);
+  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof renameCategory>>, fd: FormData) => {
+    const r = await renameCategory(prev, fd);
+    if (r?.ok) { setEditing(false); router.refresh(); }
+    return r;
+  }, null);
   if (!editing)
     return (
       <div className="flex min-w-0 items-center gap-1">

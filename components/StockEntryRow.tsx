@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { deleteStockEntry, updateStockEntry } from "@/app/actions/stock";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -12,11 +12,12 @@ const ICON = "inline-flex h-8 w-8 items-center justify-center rounded-md text-in
 
 export default function StockEntryRow({ e, isAdmin }: { e: E; isAdmin: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState(updateStockEntry, null);
   const router = useRouter();
-  useEffect(() => {
-    if (state?.ok) { setEditing(false); router.refresh(); }
-  }, [state, router]);
+  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof updateStockEntry>>, fd: FormData) => {
+    const r = await updateStockEntry(prev, fd);
+    if (r?.ok) { setEditing(false); router.refresh(); }
+    return r;
+  }, null);
 
   if (editing)
     return (

@@ -140,3 +140,10 @@ lib/                db client, auth, stock-alert logic, report queries, formatti
 prisma/             schema, migrations, demo seed
 middleware.ts       redirects to /login when not signed in
 ```
+
+### Udhaar, daily closing, photos and phone view
+- **Udhaar (credit):** at billing choose "Part / Udhaar" and enter the amount received now; the rest stays as balance due. Receive later payments from the bill page. The **Udhaar (Dues)** page lists every customer who owes money, with a WhatsApp reminder.
+- **Download PDF:** on any bill, "Download PDF" opens the print window; choose "Save as PDF".
+- **Daily Closing:** sales, money received by Cash/UPI/Card, udhaar given and old udhaar collected for any day.
+- **Product photos:** add a photo on the product form (resized in the browser); shown in the product list and while billing.
+- **App-like on phones:** bottom tab bar, full-screen when added to the home screen (web app manifest and icons). No separate app is needed.

@@ -46,6 +46,10 @@ model Product {
   supplierId    Int?
   supplier      Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   active        Boolean      @default(true)
+  /// Small JPEG as a data URL (resized in the browser before upload).
+  photo         String?
+  /// Set when a photo is saved; null = no photo. Also busts the browser cache.
+  photoUpdatedAt DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   saleItems     SaleItem[]
@@ -67,9 +71,12 @@ model Sale {
   /// GST included in total
   taxTotal     Decimal    @default(0) @db.Decimal(14, 2)
   total        Decimal    @db.Decimal(14, 2)
+  /// Paid so far (at billing + later payments). total - paid = udhaar (balance due).
+  paid         Decimal    @default(0) @db.Decimal(14, 2)
   createdBy    String?
   createdAt    DateTime   @default(now())
   items        SaleItem[]
+  payments     Payment[]
 
   @@index([createdAt])
 }
@@ -165,4 +172,19 @@ model User {
 model Setting {
   key   String @id
   value String
+}
+
+/// Money received against a bill – the first payment at billing and later udhaar payments.
+model Payment {
+  id        Int      @id @default(autoincrement())
+  saleId    Int
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(14, 2)
+  mode      String   @default("Cash")
+  note      String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([saleId])
+  @@index([createdAt])
 }

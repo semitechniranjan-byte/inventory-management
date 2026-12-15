@@ -3,6 +3,7 @@ import ConfirmButton from "@/components/ConfirmButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductForm from "@/components/ProductForm";
+import { photoUrl } from "@/lib/photo";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { deleteProduct, restoreProduct } from "@/app/actions/products";
 import { adjustStock } from "@/app/actions/stock";
@@ -64,7 +65,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
         <ProductForm
           categories={cats}
           suppliers={suppliers}
-          product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate) }}
+          product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate), photoUrl: photoUrl(p) }}
         />
         <div className="grid gap-4 md:grid-cols-3">
           <form action={adjustStock} className="card h-fit space-y-2 p-4">

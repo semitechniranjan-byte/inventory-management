@@ -1,4 +1,5 @@
 import { Download, Pencil, Plus, Trash2, Truck } from "lucide-react";
+import Thumb from "@/components/Thumb";
 import ConfirmButton from "@/components/ConfirmButton";
 import { deleteProduct } from "@/app/actions/products";
 
@@ -78,7 +79,8 @@ export default async function Products({ searchParams }: { searchParams: Promise
           {rows.map((p) => (
             <li key={p.id} className="p-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                <Thumb src={p.photo} size={48} alt={p.name} />
+                <div className="min-w-0 flex-1">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium leading-snug hover:underline">{p.name}</Link> : <span className="font-medium leading-snug">{p.name}</span>}
                   <div className="mt-0.5 text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName}{p.brand ? ` · ${p.brand}` : ""}</div>
                 </div>
@@ -122,8 +124,13 @@ export default async function Products({ searchParams }: { searchParams: Promise
             {rows.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
-                  {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:text-brand hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
-                  <div className="text-xs text-ink-2">{p.sku}{p.brand ? ` · ${p.brand}` : ""}</div>
+                  <div className="flex items-center gap-3">
+                    <Thumb src={p.photo} size={40} alt={p.name} />
+                    <div className="min-w-0">
+                      {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:text-brand hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
+                      <div className="text-xs text-ink-2">{p.sku}{p.brand ? ` · ${p.brand}` : ""}</div>
+                    </div>
+                  </div>
                 </td>
                 <td className="td text-xs"><span className="text-ink-2">{p.mainCategoryName} ›</span> {p.categoryName}</td>
                 <td className="td tabular text-right">{money(p.sellPrice)}</td>

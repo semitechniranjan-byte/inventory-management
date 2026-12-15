@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { refreshData } from "@/lib/cache";
+import { MAX_PHOTO_CHARS } from "@/lib/photo";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -38,7 +39,14 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   const r = parse(form);
   if ("error" in r) return { error: r.error };
   const { stock, brand, hsn, barcode, supplierId, ...rest } = r.data;
-  const data = { ...rest, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null };
+  const photoIn = String(form.get("photo") || "");
+  if (photoIn && (!/^data:image\/(jpeg|png|webp);base64,/.test(photoIn) || photoIn.length > MAX_PHOTO_CHARS)) return { error: "Photo is too large or not an image" };
+  const photo = photoIn
+    ? { photo: photoIn, photoUpdatedAt: new Date() }
+    : form.get("removePhoto") === "1"
+      ? { photo: null, photoUpdatedAt: null }
+      : {};
+  const data = { ...rest, ...photo, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null };
   try {
     if (id) {
       await prisma.product.update({ where: { id }, data });

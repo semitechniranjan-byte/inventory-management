@@ -74,13 +74,13 @@ const SUPPLIERS = [
 const STAFF = ["Owner", "Ravi Kumar", "Meena S"];
 
 /** Bump when the demo data changes; deploys with SEED_DEMO_DATA=true then reload it. */
-export const DEMO_VERSION = "small-1";
+export const DEMO_VERSION = "small-2";
 
 export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = console.log) {
   s = 42; // same demo data every time
   log("Clearing data...");
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Payment", "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
   );
 
   log("Creating settings, users & suppliers...");
@@ -147,7 +147,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   const now = new Date();
   let inv = 0;
   const phones: Record<string, string> = Object.fromEntries(names.filter(Boolean).map((n, i) => [n, `98450${String(i + 1).padStart(5, "0")}`]));
-  type SaleRow = { invoiceNo: string; customerName: string | null; customerPhone: string | null; paymentMode: string; subtotal: number; discount: number; taxTotal: number; total: number; createdBy: string; createdAt: Date };
+  type SaleRow = { invoiceNo: string; customerName: string | null; customerPhone: string | null; paymentMode: string; subtotal: number; discount: number; taxTotal: number; total: number; paid?: number; createdBy: string; createdAt: Date };
   type ItemRow = { inv: string; productId: number; quantity: number; unitPrice: number; unitCost: number; lineTotal: number; gstRate: number; taxAmount: number; serials: string | null };
   const salesBatch: SaleRow[] = [];
   const itemsBatch: ItemRow[] = [];
@@ -186,6 +186,16 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
     }
   }
 
+  // Most bills paid in full; a few with udhaar (balance due) for the demo.
+  const PART: Record<number, number> = { 2: 0, 6: 0.4, 9: 0.6, 12: 0.5 }; // index from newest -> share paid at billing
+  const newestFirst = [...salesBatch].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const paidAtBilling = new Map<string, number>();
+  newestFirst.forEach((sb, i) => paidAtBilling.set(sb.invoiceNo, i in PART ? Math.round(sb.total * PART[i]) : sb.total));
+  for (const sb of salesBatch) {
+    const paid = paidAtBilling.get(sb.invoiceNo)!;
+    Object.assign(sb, { paid, paymentMode: paid === 0 ? "Credit" : sb.paymentMode });
+    if (paid < sb.total && !sb.customerName) Object.assign(sb, { customerName: "Ravi Constructions", customerPhone: phones["Ravi Constructions"] });
+  }
   log(`Inserting ${salesBatch.length} sales / ${itemsBatch.length} items...`);
   for (let i = 0; i < salesBatch.length; i += 2000) {
     await prisma.sale.createMany({ data: salesBatch.slice(i, i + 2000) });
@@ -195,6 +205,15 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   for (let i = 0; i < items.length; i += 5000) {
     await prisma.saleItem.createMany({ data: items.slice(i, i + 5000) });
   }
+  // payment records: what was paid at billing, plus one old udhaar paid back today
+  const pays = salesBatch
+    .filter((sb) => paidAtBilling.get(sb.invoiceNo)! > 0)
+    .map((sb) => ({ saleId: ids.get(sb.invoiceNo)!, amount: paidAtBilling.get(sb.invoiceNo)!, mode: sb.paymentMode, createdBy: sb.createdBy, note: "At billing", createdAt: sb.createdAt }));
+  await prisma.payment.createMany({ data: pays });
+  const back = newestFirst[9];
+  const backAmt = Math.round(back.total * 0.2);
+  await prisma.payment.create({ data: { saleId: ids.get(back.invoiceNo)!, amount: backAmt, mode: "UPI", createdBy: "Owner", note: "Part payment", createdAt: new Date(now.getTime() - 2 * 3600000) } });
+  await prisma.sale.update({ where: { id: ids.get(back.invoiceNo)! }, data: { paid: { increment: backAmt } } });
 
   log("Setting current stock & restock history...");
   // Mix of healthy, low and out-of-stock items so alerts are visible in the demo.

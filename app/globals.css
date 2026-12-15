@@ -59,3 +59,15 @@ body {
   .m-hide-9 tr > :nth-child(9) { display: none; }
   .m-hide-10 tr > :nth-child(10) { display: none; }
 }
+
+/* App feel on phones */
+html { -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: none; }
+@media (max-width: 767px) {
+  /* 16px stops iPhone from zooming into a field when it is tapped */
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (display-mode: standalone) {
+  /* Opened from the home screen: keep the header clear of the status bar / notch */
+  .safe-top { padding-top: env(safe-area-inset-top); }
+}

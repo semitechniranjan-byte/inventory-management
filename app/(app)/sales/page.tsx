@@ -44,8 +44,9 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
               <Link href={`/sales/${s.id}`} className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium">{s.customerName ?? "Walk-in customer"}</span>
-                  <span className="tabular shrink-0 font-semibold">{money(Number(s.total))}</span>
+                  <span className="tabular shrink-0 text-right font-semibold">{money(Number(s.total))}</span>
                 </div>
+                {Number(s.total) - Number(s.paid) > 0.009 && <div className="mt-1 text-right text-xs font-medium text-[#b42324]">{money(Number(s.total) - Number(s.paid))} udhaar</div>}
                 <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
                   <span className="truncate"><span className="font-medium text-brand">{s.invoiceNo}</span> · {dateTime(s.createdAt)}</span>
                   <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-ink">{s.paymentMode}</span>
@@ -74,7 +75,10 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
                 <td className="td">{s.customerName ?? <span className="text-ink-2">Walk-in</span>}</td>
                 <td className="td">{s.paymentMode}</td><td className="td text-xs text-ink-2">{s.createdBy ?? "—"}</td>
                 <td className="td tabular text-right">{s._count.items}</td>
-                <td className="td tabular text-right font-medium">{money(Number(s.total))}</td>
+                <td className="td tabular text-right font-medium">
+                  {money(Number(s.total))}
+                  {Number(s.total) - Number(s.paid) > 0.009 && <div className="text-xs font-medium text-[#b42324]">{money(Number(s.total) - Number(s.paid))} due</div>}
+                </td>
                 <td className="td">
                   <div className="flex justify-end gap-0.5">
                     <Link href={`/sales/${s.id}`} className={`${ICON} hidden sm:inline-flex`} title="View / print" aria-label={`View ${s.invoiceNo}`}><Eye className="h-4 w-4" /></Link>
