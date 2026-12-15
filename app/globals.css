@@ -14,6 +14,11 @@
   --critical: #dc3c3d;
 }
 
+/* Desktop layout (sidebar) from 960px, so phone browsers in "Desktop site" mode (980px wide) get it too. */
+@theme {
+  --breakpoint-lg: 60rem;
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
