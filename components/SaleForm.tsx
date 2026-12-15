@@ -209,7 +209,7 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
         <div>
           <label className="label">Payment</label>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-            {[["Full payment", false], ["Part / Udhaar", true]].map(([label, v]) => (
+            {[["Full payment", false], ["Part / Credit", true]].map(([label, v]) => (
               <button type="button" key={String(label)} onClick={() => setUdhaar(v as boolean)} className={`rounded-md px-2 py-1.5 text-xs font-medium ${udhaar === v ? "bg-white shadow-sm" : "text-ink-2"}`}>{label as string}</button>
             ))}
           </div>
@@ -217,9 +217,9 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
         {udhaar && (
           <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
             <label className="label">Amount received now (₹)</label>
-            <input type="number" min={0} max={total} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} className="input bg-white" placeholder="0 = full udhaar" />
-            <div className="mt-2 flex justify-between text-sm"><span className="text-ink-2">Balance due (udhaar)</span><span className="tabular font-semibold text-amber-800">{money(due)}</span></div>
-            {needsCustomer && <p className="mt-1 text-xs text-[#b42324]">Enter customer name or phone to give udhaar.</p>}
+            <input type="number" min={0} max={total} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} className="input bg-white" placeholder="0 = full credit" />
+            <div className="mt-2 flex justify-between text-sm"><span className="text-ink-2">Balance due</span><span className="tabular font-semibold text-amber-800">{money(due)}</span></div>
+            {needsCustomer && <p className="mt-1 text-xs text-[#b42324]">Enter customer name or phone to give credit.</p>}
           </div>
         )}
         <div>
@@ -243,7 +243,7 @@ export default function SaleForm({ products, mode = "sale", initial }: { product
           {udhaar && lines.length > 0 && (
             <>
               <div className="flex justify-between text-ink-2"><span>Received now</span><span>{money(paid)}</span></div>
-              <div className="flex justify-between font-semibold text-amber-800"><span>Udhaar</span><span>{money(due)}</span></div>
+              <div className="flex justify-between font-semibold text-amber-800"><span>Balance due</span><span>{money(due)}</span></div>
             </>
           )}
         </div>

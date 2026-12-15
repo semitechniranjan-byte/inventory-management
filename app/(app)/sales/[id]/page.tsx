@@ -38,7 +38,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
   const due = Math.round((net - paid) * 100) / 100;
   const refunded = sale.returns.reduce((a, r) => a + Number(r.refund), 0);
   const canReturn = sale.items.some((i) => i.quantity > i.returnedQty);
-  const payStatus = due <= 0 ? { label: "Paid", cls: "bg-emerald-50 text-emerald-700" } : paid > 0 ? { label: "Partly paid", cls: "bg-amber-50 text-amber-800" } : { label: "Unpaid (udhaar)", cls: "bg-red-50 text-red-700" };
+  const payStatus = due <= 0 ? { label: "Paid", cls: "bg-emerald-50 text-emerald-700" } : paid > 0 ? { label: "Partly paid", cls: "bg-amber-50 text-amber-800" } : { label: "Unpaid (credit)", cls: "bg-red-50 text-red-700" };
 
   const upiQr = shop.upiId
     ? await QRCode.toDataURL(`upi://pay?pa=${encodeURIComponent(shop.upiId)}&pn=${encodeURIComponent(shop.shopName)}&am=${(due > 0 ? due : net).toFixed(2)}&cu=INR&tn=${encodeURIComponent(sale.invoiceNo)}`, { margin: 1, width: 132 })
@@ -81,7 +81,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
         <div className="card mb-4 border-amber-200 p-4 print:hidden">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-semibold">Receive udhaar payment</div>
+              <div className="font-semibold">Receive due payment</div>
               <div className="text-xs text-ink-2">Paid {money2(paid)} of {money2(net)}</div>
             </div>
             <div className="text-right"><div className="text-xs text-ink-2">Balance due</div><div className="tabular text-xl font-semibold text-amber-800">{money2(due)}</div></div>
@@ -116,7 +116,7 @@ export default async function SaleDetail({ params, searchParams }: { params: Pro
                 <div className="min-w-0">
                   <div><span className="font-medium">{r.returnNo}</span> <span className="tabular font-medium text-[#b42324]">−{money2(Number(r.amount))}</span> <span className="text-xs text-ink-2">· {dateTime(r.createdAt)}{r.createdBy ? ` · ${r.createdBy}` : ""}</span></div>
                   <div className="text-xs text-ink-2">{r.items.map((it) => `${it.saleItem.product.name} × ${it.quantity} ${it.saleItem.product.unit}`).join(", ")}</div>
-                  <div className="text-xs text-ink-2">{Number(r.refund) > 0 ? `Refunded ${money2(Number(r.refund))} by ${r.refundMode}` : "Adjusted against udhaar (no cash refund)"}{r.note ? ` · ${r.note}` : ""}</div>
+                  <div className="text-xs text-ink-2">{Number(r.refund) > 0 ? `Refunded ${money2(Number(r.refund))} by ${r.refundMode}` : "Adjusted against balance due (no cash refund)"}{r.note ? ` · ${r.note}` : ""}</div>
                 </div>
                 {session?.role === "ADMIN" && (
                   <form action={deleteReturn}>

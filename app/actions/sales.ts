@@ -24,7 +24,7 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
   if (!items.length) return { error: "Add at least one product" };
   const partPayment = input.paidNow !== undefined && input.paidNow !== null;
   if (partPayment && !input.customerName?.trim() && !input.customerPhone?.trim())
-    return { error: "For udhaar (balance due), enter the customer's name or phone" };
+    return { error: "For credit (balance due), enter the customer's name or phone" };
 
   try {
     const sale = await prisma.$transaction(async (tx) => {

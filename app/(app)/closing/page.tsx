@@ -78,8 +78,8 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Sales</div><div className="tabular mt-1 text-2xl font-semibold">{money(sales)}</div><div className="text-xs text-ink-2">{num(bills.length)} bills</div></div>
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Money received</div><div className="tabular mt-1 text-2xl font-semibold text-emerald-700">{money(collected)}</div><div className="text-xs text-ink-2">{num(payments.length)} payments</div></div>
-        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Udhaar given</div><div className="tabular mt-1 text-2xl font-semibold text-[#b42324]">{money(udhaarGiven)}</div><div className="text-xs text-ink-2">from today&apos;s bills</div></div>
-        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Old udhaar collected</div><div className="tabular mt-1 text-2xl font-semibold">{money(collected - fromToday)}</div><div className="text-xs text-ink-2">{num(oldDues.length)} payments</div></div>
+        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Credit given</div><div className="tabular mt-1 text-2xl font-semibold text-[#b42324]">{money(udhaarGiven)}</div><div className="text-xs text-ink-2">from today&apos;s bills</div></div>
+        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Old dues collected</div><div className="tabular mt-1 text-2xl font-semibold">{money(collected - fromToday)}</div><div className="text-xs text-ink-2">{num(oldDues.length)} payments</div></div>
       </div>
 
       <div className="card mb-4 p-4">
@@ -123,7 +123,7 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
           </ul>
         </div>
         <div className="card">
-          <h2 className="flex items-center gap-2 p-4 pb-2 font-semibold"><HandCoins className="h-4 w-4 text-brand" /> Old udhaar received ({num(oldDues.length)})</h2>
+          <h2 className="flex items-center gap-2 p-4 pb-2 font-semibold"><HandCoins className="h-4 w-4 text-brand" /> Old dues received ({num(oldDues.length)})</h2>
           <ul className="divide-y divide-black/5 text-sm">
             {oldDues.map((p) => (
               <li key={p.id}>
@@ -133,7 +133,7 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
                 </Link>
               </li>
             ))}
-            {!oldDues.length && <li className="px-4 py-6 text-center text-ink-2">No old udhaar received on this day.</li>}
+            {!oldDues.length && <li className="px-4 py-6 text-center text-ink-2">No old dues received on this day.</li>}
           </ul>
         </div>
         <div className="card md:col-span-2">

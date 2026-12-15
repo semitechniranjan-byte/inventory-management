@@ -46,7 +46,7 @@ export default async function Suppliers() {
                   <span className={`tabular font-semibold ${b && b.due > 0.009 ? "text-[#b42324]" : "text-emerald-700"}`}>{b && b.due > 0.009 ? money(b.due) : "Nil"}</span>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Link href={`/suppliers/${s.id}`} className="btn-primary justify-center py-1.5 text-xs"><BookOpen className="h-3.5 w-3.5" /> Khata / Pay</Link>
+                  <Link href={`/suppliers/${s.id}`} className="btn-primary justify-center py-1.5 text-xs"><BookOpen className="h-3.5 w-3.5" /> Ledger / Pay</Link>
                   {s.phone ? (
                     <a href={waLink(s.phone, `Hello ${s.name},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost justify-center py-1.5 text-xs">
                       <MessageCircle className="h-3.5 w-3.5" /> WhatsApp

@@ -18,7 +18,7 @@ const NAV: { title?: string; items: Item[] }[] = [
       { href: "/sales/new", label: "New Sale", icon: ReceiptText },
       { href: "/sales", label: "Sales", icon: Wallet },
       { href: "/quotations", label: "Quotations", icon: FileText },
-      { href: "/dues", label: "Udhaar (Dues)", icon: HandCoins },
+      { href: "/dues", label: "Dues", icon: HandCoins },
       { href: "/closing", label: "Daily Closing", icon: CalendarCheck },
       { href: "/customers", label: "Customers", icon: Users },
     ],
@@ -115,7 +115,7 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
             <span className={`-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg ring-4 ring-white ${path === "/sales/new" ? "bg-[#1b64be]" : ""}`}><Plus className="h-6 w-6" /></span>
             <span className={`mt-0.5 text-[10px] ${path === "/sales/new" ? "font-semibold text-brand" : "text-ink-2"}`}>New sale</span>
           </Link>
-          <Tab href="/dues" label="Udhaar" icon={HandCoins} on={active("/dues")} />
+          <Tab href="/dues" label="Dues" icon={HandCoins} on={active("/dues")} />
           <button onClick={() => setOpen(true)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-ink-2" aria-label="More">
             <MoreHorizontal className="h-5 w-5" /><span className="text-[10px]">More</span>
           </button>

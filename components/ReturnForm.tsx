@@ -39,7 +39,7 @@ export default function ReturnForm({ saleId, items, paid, net }: { saleId: numbe
         <h2 className="font-semibold">Return summary</h2>
         <div className="tabular space-y-1 text-sm">
           <div className="flex justify-between"><span className="text-ink-2">Return value</span><span className="font-semibold">{money(amount)}</span></div>
-          {adjusted > 0.009 && <div className="flex justify-between"><span className="text-ink-2">Taken off udhaar</span><span>{money(adjusted)}</span></div>}
+          {adjusted > 0.009 && <div className="flex justify-between"><span className="text-ink-2">Taken off balance due</span><span>{money(adjusted)}</span></div>}
           <div className="flex justify-between"><span className="text-ink-2">Refund to customer</span><span className="font-semibold text-[#b42324]">{money(refund)}</span></div>
         </div>
         {refund > 0.009 && (

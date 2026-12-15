@@ -34,9 +34,9 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ p
 
   return (
     <>
-      <PageHeader title="Udhaar (dues)" subtitle="Money customers still have to pay. Open a bill to receive a payment." />
+      <PageHeader title="Dues" subtitle="Money customers still have to pay. Open a bill to receive a payment." />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Total udhaar</div><div className="tabular mt-1 text-2xl font-semibold text-[#b42324]">{money(totalDue)}</div></div>
+        <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Total dues</div><div className="tabular mt-1 text-2xl font-semibold text-[#b42324]">{money(totalDue)}</div></div>
         <div className="card p-4"><div className="text-xs font-medium uppercase tracking-wide text-ink-2">Customers</div><div className="tabular mt-1 text-2xl font-semibold">{num(customers.length)}</div><div className="text-xs text-ink-2">{num(bills.length)} unpaid bills</div></div>
       </div>
       <form className="card mb-4 grid grid-cols-[1fr_auto] items-end gap-3 p-3">
@@ -84,7 +84,7 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ p
             </div>
           );
         })}
-        {!customers.length && <div className="card p-10 text-center text-sm text-ink-2">No udhaar pending. All bills are fully paid.</div>}
+        {!customers.length && <div className="card p-10 text-center text-sm text-ink-2">No dues pending. All bills are fully paid.</div>}
       </div>
       {customers.length > PER_PAGE && <div className="card mt-3"><Pagination page={page} total={customers.length} params={{ q }} /></div>}
     </>

@@ -36,7 +36,7 @@ export default async function SupplierLedger({ params, searchParams }: { params:
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title={sup.name}
-        subtitle={[sup.phone, sup.gstin && `GSTIN ${sup.gstin}`].filter(Boolean).join(" · ") || "Supplier khata"}
+        subtitle={[sup.phone, sup.gstin && `GSTIN ${sup.gstin}`].filter(Boolean).join(" · ") || "Supplier ledger"}
         actions={<>
           <Link href="/suppliers" className="btn-ghost"><ArrowLeft className="h-4 w-4" /> Suppliers</Link>
           {sup.phone && <a href={waLink(sup.phone, wa)} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> WhatsApp</a>}
@@ -50,7 +50,7 @@ export default async function SupplierLedger({ params, searchParams }: { params:
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
         <div className="card">
-          <h2 className="p-4 pb-2 font-semibold">Khata (ledger)</h2>
+          <h2 className="p-4 pb-2 font-semibold">Ledger</h2>
           <ul className="divide-y divide-black/5 text-sm">
             {shown.map((r) => (
               <li key={r.key} className="flex items-start justify-between gap-3 px-4 py-3">

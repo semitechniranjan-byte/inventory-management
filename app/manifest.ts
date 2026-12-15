@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name,
     short_name: name.length > 12 ? "StockPilot" : name,
-    description: "Billing, stock and udhaar for your shop",
+    description: "Billing, stock and dues for your shop",
     start_url: "/",
     display: "standalone",
     background_color: "#f6f7f9",

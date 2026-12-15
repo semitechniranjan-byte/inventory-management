@@ -46,7 +46,7 @@ export default async function Sales({ searchParams }: { searchParams: Promise<{ 
                   <span className="truncate font-medium">{s.customerName ?? "Walk-in customer"}</span>
                   <span className="tabular shrink-0 text-right font-semibold">{money(Number(s.total))}</span>
                 </div>
-                {Number(s.total) - Number(s.returned) - Number(s.paid) > 0.009 && <div className="mt-1 text-right text-xs font-medium text-[#b42324]">{money(Number(s.total) - Number(s.returned) - Number(s.paid))} udhaar</div>}
+                {Number(s.total) - Number(s.returned) - Number(s.paid) > 0.009 && <div className="mt-1 text-right text-xs font-medium text-[#b42324]">{money(Number(s.total) - Number(s.returned) - Number(s.paid))} due</div>}
                 <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
                   <span className="truncate"><span className="font-medium text-brand">{s.invoiceNo}</span> · {dateTime(s.createdAt)}</span>
                   <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-ink">{s.paymentMode}</span>
