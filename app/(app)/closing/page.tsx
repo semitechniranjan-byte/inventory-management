@@ -20,17 +20,29 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
   const today = localDay(new Date());
   const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;
 
-  const [bills, payments, shop] = await Promise.all([
+  const [bills, allPayments, supPay, shop] = await Promise.all([
     prisma.$queryRaw<{ id: number; invoiceNo: string; customerName: string | null; total: number; paid: number; discount: number; tax: number; createdAt: Date }[]>`
-      SELECT id, "invoiceNo", "customerName", total::float, paid::float, discount::float, "taxTotal"::float AS tax, "createdAt"
+      SELECT id, "invoiceNo", "customerName", (total - returned)::float AS total, paid::float, discount::float, "taxTotal"::float AS tax, "createdAt"
       FROM "Sale" WHERE (("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ${day}::date ORDER BY "createdAt"`,
     prisma.$queryRaw<{ id: number; amount: number; mode: string; saleId: number; invoiceNo: string; customerName: string | null; billDay: string; createdAt: Date }[]>`
       SELECT p.id, p.amount::float, p.mode, p."saleId", s."invoiceNo", s."customerName",
              to_char(((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS "billDay", p."createdAt"
       FROM "Payment" p JOIN "Sale" s ON s.id = p."saleId"
       WHERE ((p."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ${day}::date ORDER BY p."createdAt"`,
+    prisma.$queryRaw<{ id: number; amount: number; mode: string; supplierId: number; name: string; note: string | null; createdAt: Date }[]>`
+      SELECT p.id, p.amount::float, p.mode, p."supplierId", s.name, p.note, p."createdAt"
+      FROM "SupplierPayment" p JOIN "Supplier" s ON s.id = p."supplierId"
+      WHERE ((p."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date = ${day}::date ORDER BY p."createdAt"`,
     getSettingsCached(),
   ]);
+  const payments = allPayments.filter((p) => p.amount > 0);
+  const refunds = allPayments.filter((p) => p.amount < 0);
+  const out = [
+    ...refunds.map((p) => ({ key: `r${p.id}`, href: `/sales/${p.saleId}`, who: p.customerName ?? "Walk-in", what: `Refund · ${p.invoiceNo}`, mode: p.mode, amount: -p.amount, at: p.createdAt })),
+    ...supPay.map((p) => ({ key: `s${p.id}`, href: `/suppliers/${p.supplierId}`, who: p.name, what: "Paid to supplier", mode: p.mode, amount: p.amount, at: p.createdAt })),
+  ].sort((a, b) => +a.at - +b.at);
+  const outByMode = (m: string) => out.filter((o) => o.mode === m).reduce((a, o) => a + o.amount, 0);
+  const totalOut = out.reduce((a, o) => a + o.amount, 0);
 
   const sales = bills.reduce((a, b) => a + b.total, 0);
   const discount = bills.reduce((a, b) => a + b.discount, 0);
@@ -42,9 +54,9 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
   const udhaarGiven = Math.max(0, sales - fromToday);
 
   const modes = [
-    { label: "Cash", icon: Banknote, value: byMode("Cash"), note: "Should be in the cash drawer" },
-    { label: "UPI", icon: Smartphone, value: byMode("UPI"), note: "Check in bank / UPI app" },
-    { label: "Card", icon: CreditCard, value: byMode("Card"), note: "Card machine settlement" },
+    { label: "Cash", icon: Banknote, value: byMode("Cash"), out: outByMode("Cash"), note: "Net should be in the cash drawer" },
+    { label: "UPI", icon: Smartphone, value: byMode("UPI"), out: outByMode("UPI"), note: "Check in bank / UPI app" },
+    { label: "Card", icon: CreditCard, value: byMode("Card"), out: outByMode("Card"), note: "Card machine settlement" },
   ];
 
   return (
@@ -78,7 +90,8 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand"><m.icon className="h-5 w-5" /></span>
               <div className="min-w-0">
                 <div className="text-sm text-ink-2">{m.label}</div>
-                <div className="tabular text-lg font-semibold">{money(m.value)}</div>
+                <div className="tabular text-lg font-semibold">{money(m.value - m.out)}</div>
+                {m.out > 0 && <div className="tabular text-[11px] text-ink-2">In {money(m.value)} · out {money(m.out)}</div>}
                 <div className="text-[11px] text-ink-2">{m.note}</div>
               </div>
             </div>
@@ -87,6 +100,7 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
         <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-black/5 pt-3 text-sm text-ink-2">
           <span>Discount given: <b className="tabular text-ink">{money(discount)}</b></span>
           <span>GST in sales: <b className="tabular text-ink">{money(gst)}</b></span>
+          <span>Paid out: <b className="tabular text-ink">{money(totalOut)}</b></span>
         </div>
       </div>
 
@@ -120,6 +134,20 @@ export default async function Closing({ searchParams }: { searchParams: Promise<
               </li>
             ))}
             {!oldDues.length && <li className="px-4 py-6 text-center text-ink-2">No old udhaar received on this day.</li>}
+          </ul>
+        </div>
+        <div className="card md:col-span-2">
+          <h2 className="p-4 pb-2 font-semibold">Money paid out ({num(out.length)})</h2>
+          <ul className="divide-y divide-black/5 text-sm">
+            {out.map((o) => (
+              <li key={o.key}>
+                <Link href={o.href} className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50">
+                  <span className="min-w-0 truncate"><span className="font-medium">{o.who}</span> <span className="text-xs text-ink-2">{o.what} · {o.mode} · {time(o.at)}</span></span>
+                  <span className="tabular shrink-0 font-medium text-[#b42324]">−{money(o.amount)}</span>
+                </Link>
+              </li>
+            ))}
+            {!out.length && <li className="px-4 py-6 text-center text-ink-2">No refunds or supplier payments on this day.</li>}
           </ul>
         </div>
       </div>

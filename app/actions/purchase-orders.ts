@@ -98,7 +98,7 @@ export async function setPOStatus(form: FormData) {
     await prisma.$transaction([
       ...po.items.flatMap((i) => [
         prisma.stockEntry.create({
-          data: { productId: i.productId, quantity: i.quantity, unitCost: i.unitCost, supplier: po.supplier?.name ?? null, note: po.poNo, purchaseOrderId: po.id },
+          data: { productId: i.productId, quantity: i.quantity, unitCost: i.unitCost, supplier: po.supplier?.name ?? null, supplierId: po.supplierId, note: po.poNo, purchaseOrderId: po.id },
         }),
         prisma.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } }),
       ]),

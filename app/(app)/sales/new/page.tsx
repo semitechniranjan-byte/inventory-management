@@ -1,26 +1,37 @@
-import SaleForm from "@/components/SaleForm";
+import SaleForm, { type SaleInitial } from "@/components/SaleForm";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
-import { photoUrl } from "@/lib/photo";
+import { billingProducts } from "@/lib/billing-products";
 
-export default async function NewSale() {
-  const products = await prisma.product.findMany({
-    where: { active: true },
-    include: { category: { include: { parent: true } } },
-    orderBy: { name: "asc" },
-  });
+export default async function NewSale({ searchParams }: { searchParams: Promise<{ quote?: string }> }) {
+  const { quote } = await searchParams;
+  const [products, q] = await Promise.all([
+    billingProducts(),
+    quote ? prisma.quotation.findFirst({ where: { id: Number(quote) || 0, status: "OPEN" }, include: { items: true } }) : null,
+  ]);
+  const active = new Set(products.map((p) => p.id));
+  const initial: SaleInitial | undefined = q
+    ? {
+        quoteId: q.id,
+        quoteNo: q.quoteNo,
+        customerName: q.customerName ?? "",
+        customerPhone: q.customerPhone ?? "",
+        discount: Number(q.discount),
+        lines: q.items
+          .filter((i) => active.has(i.productId))
+          .map((i) => {
+            const alt = !!(i.unitLabel && i.unitQty != null);
+            const qty = alt ? Number(i.unitQty) : i.quantity;
+            // price per unit as quoted, before the bill discount
+            const rate = Math.round((Number(i.unitPrice) * i.quantity * 100) / qty) / 100;
+            return { productId: i.productId, quantity: qty, unitPrice: rate, serials: "", alt };
+          }),
+      }
+    : undefined;
   return (
     <>
       <PageHeader title="New sale" subtitle="Stock is reduced automatically when the sale is completed" />
-      <SaleForm
-        products={products.map((p) => ({
-          id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, brand: p.brand, unit: p.unit, stock: p.stock,
-          sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate),
-          serialTracked: false,
-          photo: photoUrl(p),
-          category: p.category.parent ? `${p.category.parent.name} › ${p.category.name}` : p.category.name,
-        }))}
-      />
+      <SaleForm products={products} initial={initial} />
     </>
   );
 }

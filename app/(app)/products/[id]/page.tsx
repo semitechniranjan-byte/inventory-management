@@ -54,7 +54,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div className="card p-3"><div className="text-xs text-ink-2">In stock</div><div className="tabular text-xl font-semibold">{num(p.stock)} <span className="text-sm font-normal text-ink-2">{p.unit}</span></div></div>
+        <div className="card p-3"><div className="text-xs text-ink-2">In stock</div><div className="tabular text-xl font-semibold">{num(p.stock)} <span className="text-sm font-normal text-ink-2">{p.unit}</span></div>{p.altUnit && p.altFactor ? <div className="text-xs text-ink-2">= {Math.floor(p.stock / p.altFactor)} {p.altUnit}{p.stock % p.altFactor ? ` ${p.stock % p.altFactor} ${p.unit}` : ""}</div> : null}</div>
         <div className="card p-3"><div className="text-xs text-ink-2">Status</div><div className="mt-1"><StatusBadge status={a.status} /></div></div>
         <div className="card p-3"><div className="text-xs text-ink-2">Avg. sold / day</div><div className="tabular text-xl font-semibold">{a.avgDailySales.toFixed(1)}</div></div>
         <div className="card p-3"><div className="text-xs text-ink-2">Runs out</div><div className="text-xl font-semibold">{p.stock === 0 ? "Now" : a.stockoutDate ? date(a.stockoutDate) : "—"}</div></div>

@@ -13,6 +13,7 @@ type P = {
   costPrice: number; sellPrice: number; stock: number; reorderLevel: number; leadTimeDays: number;
   gstRate: number; hsn: string | null; barcode: string | null; supplierId: number | null;
   photoUrl?: string | null;
+  altUnit?: string | null; altFactor?: number | null;
 };
 type Sup = { id: number; name: string };
 
@@ -86,6 +87,15 @@ export default function ProductForm({ categories, suppliers, product, suggestedS
               <select name="unit" defaultValue={p?.unit ?? "pcs"} className="input">
                 {Array.from(new Set([...(p ? [p.unit] : []), ...UNITS])).map((u) => <option key={u}>{u}</option>)}
               </select>
+            </div>
+            <div className="sm:col-span-2 rounded-lg border border-dashed border-black/15 bg-slate-50/60 p-3">
+              <div className="text-sm font-medium">Bigger unit <span className="font-normal text-ink-2">(optional)</span></div>
+              <p className="mb-2 text-xs text-ink-2">Sell or receive in a bigger unit too, e.g. cement in <b>bag</b> and <b>ton</b> (1 ton = 20 bag). Stock is always kept in the base unit above.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Bigger unit name</label><input name="altUnit" defaultValue={p?.altUnit ?? ""} list="unit-list" className="input bg-white" placeholder="e.g. ton, bundle" /></div>
+                <div><label className="label">1 bigger unit = how many base units</label><input name="altFactor" type="number" min={2} defaultValue={p?.altFactor ?? ""} className="input bg-white" placeholder="e.g. 20" /></div>
+              </div>
+              <datalist id="unit-list">{["ton", "bundle", "box", "set", "dozen", "quintal"].map((u) => <option key={u} value={u} />)}</datalist>
             </div>
             <div>
               <label className="label">Barcode</label>

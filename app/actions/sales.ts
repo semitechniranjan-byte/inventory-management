@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireSession } from "@/lib/session";
 import { refreshCachesOnly, refreshData } from "@/lib/cache";
+import { priceLines, r2, type CartItem } from "@/lib/billing";
 
 export type SaleInput = {
   customerName?: string;
@@ -12,10 +13,10 @@ export type SaleInput = {
   discount?: number;
   /** Amount received now. Missing = full payment; less than the total = the rest is udhaar. */
   paidNow?: number;
-  items: { productId: number; quantity: number; unitPrice: number; serials?: string }[];
+  /** Quotation this bill was made from. */
+  quoteId?: number;
+  items: CartItem[];
 };
-
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function createSale(input: SaleInput): Promise<{ error?: string; id?: number }> {
   const session = await requireSession();
@@ -28,50 +29,21 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
   try {
     const sale = await prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({ where: { id: { in: items.map((i) => i.productId) } } });
-      const byId = new Map(products.map((p) => [p.id, p]));
-      const gross = items.reduce((a, i) => a + Math.max(0, Number(i.unitPrice)) * Math.floor(i.quantity), 0);
-      const discount = r2(Math.min(Math.max(0, Number(input.discount) || 0), gross));
-      let remaining = discount;
-      let total = 0;
-      let taxTotal = 0;
-      const lines = [];
-      for (const [idx, i] of items.entries()) {
-        const p = byId.get(i.productId);
-        if (!p) throw new Error("A product in the cart no longer exists");
-        const qty = Math.floor(i.quantity);
+      const bill = priceLines(products, items, input.discount ?? 0);
+      for (const l of bill.lines) {
         const upd = await tx.product.updateMany({
-          where: { id: p.id, stock: { gte: qty } },
-          data: { stock: { decrement: qty } },
+          where: { id: l.productId, stock: { gte: l.quantity } },
+          data: { stock: { decrement: l.quantity } },
         });
-        if (upd.count === 0) throw new Error(`Not enough stock for ${p.name} (available: ${p.stock})`);
-        const price = Math.max(0, Number(i.unitPrice));
-        const lineGross = price * qty;
-        // spread the bill discount over lines in proportion to their value
-        const share = idx === items.length - 1 ? remaining : r2(gross ? (discount * lineGross) / gross : 0);
-        remaining = r2(remaining - share);
-        const lineTotal = r2(lineGross - share);
-        const rate = Number(p.gstRate);
-        const taxAmount = r2(lineTotal - lineTotal / (1 + rate / 100)); // prices include GST
-        total += lineTotal;
-        taxTotal += taxAmount;
-        lines.push({
-          productId: p.id,
-          quantity: qty,
-          unitPrice: price,
-          unitCost: p.costPrice,
-          lineTotal,
-          gstRate: rate,
-          taxAmount,
-          serials: i.serials?.trim() || null,
-        });
+        if (upd.count === 0) throw new Error(`Not enough stock for ${l.product.name} (available: ${l.product.stock} ${l.product.unit})`);
       }
       // Next number after the highest INV-000123 style invoice.
       const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
         SELECT MAX(CAST(SUBSTRING("invoiceNo" FROM 5) AS INTEGER)) AS max FROM "Sale" WHERE "invoiceNo" ~ '^INV-[0-9]+$'`;
-      const billTotal = r2(total);
+      const billTotal = bill.total;
       const paid = partPayment ? r2(Math.min(Math.max(0, Number(input.paidNow) || 0), billTotal)) : billTotal;
       const mode = input.paymentMode && input.paymentMode !== "Credit" ? input.paymentMode : "Cash";
-      return tx.sale.create({
+      const created = await tx.sale.create({
         data: {
           invoiceNo: `INV-${String(Number(max ?? 0) + 1).padStart(6, "0")}`,
           customerName: input.customerName?.trim() || null,
@@ -80,14 +52,24 @@ export async function createSale(input: SaleInput): Promise<{ error?: string; id
           paymentMode: paid === 0 ? "Credit" : mode,
           paid,
           payments: paid > 0 ? { create: { amount: paid, mode, createdBy: session.name, note: "At billing" } } : undefined,
-          subtotal: r2(gross),
-          discount,
-          taxTotal: r2(taxTotal),
+          subtotal: bill.gross,
+          discount: bill.discount,
+          taxTotal: bill.taxTotal,
           total: billTotal,
           createdBy: session.name,
-          items: { create: lines },
+          items: {
+            create: bill.lines.map((l) => ({
+              productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, unitCost: l.product.costPrice,
+              lineTotal: l.lineTotal, gstRate: l.gstRate, taxAmount: l.taxAmount, serials: l.serials,
+              unitQty: l.unitQty, unitLabel: l.unitLabel,
+            })),
+          },
         },
       });
+      if (input.quoteId) {
+        await tx.quotation.updateMany({ where: { id: input.quoteId, status: "OPEN" }, data: { status: "CONVERTED", saleId: created.id } });
+      }
+      return created;
     });
     refreshData();
     return { id: sale.id };
@@ -102,7 +84,7 @@ export async function deleteSale(form: FormData) {
   await prisma.$transaction(async (tx) => {
     const items = await tx.saleItem.findMany({ where: { saleId: id } });
     for (const i of items) {
-      await tx.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity } } });
+      await tx.product.update({ where: { id: i.productId }, data: { stock: { increment: i.quantity - i.returnedQty } } });
     }
     await tx.sale.delete({ where: { id } });
   });

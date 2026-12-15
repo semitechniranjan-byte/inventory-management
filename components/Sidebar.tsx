@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Bell, Boxes, ClipboardList, Factory, FolderTree, KeyRound, LayoutDashboard, LineChart, LogOut, Menu,
-  Package, ReceiptText, Settings, Truck, Users, Wallet, X, HandCoins, CalendarCheck, Home, MoreHorizontal, Plus, type LucideIcon,
+  Package, FileText, ReceiptText, Settings, Truck, Users, Wallet, X, HandCoins, CalendarCheck, Home, MoreHorizontal, Plus, type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import type { AlertItem } from "@/lib/cache";
@@ -17,6 +17,7 @@ const NAV: { title?: string; items: Item[] }[] = [
       { href: "/", label: "Dashboard", icon: LayoutDashboard, admin: true },
       { href: "/sales/new", label: "New Sale", icon: ReceiptText },
       { href: "/sales", label: "Sales", icon: Wallet },
+      { href: "/quotations", label: "Quotations", icon: FileText },
       { href: "/dues", label: "Udhaar (Dues)", icon: HandCoins },
       { href: "/closing", label: "Daily Closing", icon: CalendarCheck },
       { href: "/customers", label: "Customers", icon: Users },
@@ -29,7 +30,7 @@ const NAV: { title?: string; items: Item[] }[] = [
       { href: "/alerts", label: "Re-order Alerts", icon: Bell, badge: true },
       { href: "/stock", label: "Stock In", icon: Truck },
       { href: "/purchase-orders", label: "Purchase Orders", icon: ClipboardList, admin: true },
-      { href: "/suppliers", label: "Suppliers", icon: Factory, admin: true },
+      { href: "/suppliers", label: "Suppliers & Dues", icon: Factory, admin: true },
       { href: "/categories", label: "Categories", icon: FolderTree, admin: true },
     ],
   },

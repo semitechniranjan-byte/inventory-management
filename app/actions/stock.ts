@@ -1,35 +1,54 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/session";
+import { requireAdmin, requireSession } from "@/lib/session";
 import { refreshCachesOnly, refreshData } from "@/lib/cache";
 
 export type StockState = { error?: string; ok?: string } | null;
 
+/** Supplier record matching a typed name (case-insensitive), if any. */
+async function supplierByName(name: string | null) {
+  if (!name) return null;
+  return prisma.supplier.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true, name: true } });
+}
+
 export async function addStock(_: StockState, form: FormData): Promise<StockState> {
+  const session = await requireSession();
   const productId = Number(form.get("productId"));
-  const quantity = Math.floor(Number(form.get("quantity")));
+  const enteredQty = Math.floor(Number(form.get("quantity")));
+  const inAlt = form.get("uom") === "alt";
+  const paidNow = Math.max(0, Number(form.get("paidNow")) || 0);
+  const payMode = String(form.get("payMode") || "Cash");
   const unitCostRaw = String(form.get("unitCost") || "").trim();
   const supplier = String(form.get("supplier") || "").trim() || null;
   const note = String(form.get("note") || "").trim() || null;
   const updateCost = form.get("updateCost") === "on";
   if (!productId) return { error: "Choose a product" };
-  if (!quantity || quantity < 1) return { error: "Quantity must be at least 1" };
+  if (!enteredQty || enteredQty < 1) return { error: "Quantity must be at least 1" };
 
   const product = await prisma.product.findUnique({ where: { id: productId } });
   if (!product) return { error: "Product not found" };
-  const unitCost = unitCostRaw === "" ? Number(product.costPrice) : Number(unitCostRaw);
+  const factor = inAlt && product.altUnit && product.altFactor ? product.altFactor : 1;
+  const quantity = enteredQty * factor;
+  // Cost is entered per the unit chosen; stored per base unit.
+  const unitCost = unitCostRaw === "" ? Number(product.costPrice) : Number(unitCostRaw) / factor;
   if (!(unitCost >= 0)) return { error: "Invalid cost" };
+  const sup = await supplierByName(supplier);
+  if (paidNow > 0 && !sup) return { error: "To record a payment, choose a supplier from your Suppliers list" };
 
   await prisma.$transaction([
-    prisma.stockEntry.create({ data: { productId, quantity, unitCost, supplier, note } }),
+    prisma.stockEntry.create({ data: { productId, quantity, unitCost: Math.round(unitCost * 100) / 100, supplier: sup?.name ?? supplier, supplierId: sup?.id ?? null, note } }),
     prisma.product.update({
       where: { id: productId },
-      data: { stock: { increment: quantity }, ...(updateCost ? { costPrice: unitCost } : {}) },
+      data: { stock: { increment: quantity }, ...(updateCost ? { costPrice: Math.round(unitCost * 100) / 100 } : {}) },
     }),
+    ...(paidNow > 0 && sup
+      ? [prisma.supplierPayment.create({ data: { supplierId: sup.id, amount: Math.round(paidNow * 100) / 100, mode: payMode, note: note ? `With stock: ${note}` : `With stock: ${product.name}`, createdBy: session.name } })]
+      : []),
   ]);
   refreshData();
-  return { ok: `Added ${quantity} ${product.unit} to ${product.name}` };
+  const shown = factor > 1 ? `${enteredQty} ${product.altUnit} (${quantity} ${product.unit})` : `${quantity} ${product.unit}`;
+  return { ok: `Added ${shown} to ${product.name}` };
 }
 
 export async function adjustStock(form: FormData) {
@@ -55,7 +74,11 @@ export async function updateStockEntry(_: StockState, form: FormData): Promise<S
   await prisma.$transaction([
     prisma.stockEntry.update({
       where: { id },
-      data: { quantity, unitCost, supplier: String(form.get("supplier") || "").trim() || null, note: String(form.get("note") || "").trim() || null },
+      data: await (async () => {
+        const name = String(form.get("supplier") || "").trim() || null;
+        const sup = await supplierByName(name);
+        return { quantity, unitCost, supplier: sup?.name ?? name, supplierId: sup?.id ?? null, note: String(form.get("note") || "").trim() || null };
+      })(),
     }),
     prisma.product.update({ where: { id: entry.productId }, data: { stock: { increment: diff } } }),
   ]);

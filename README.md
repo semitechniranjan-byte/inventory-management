@@ -147,3 +147,9 @@ middleware.ts       redirects to /login when not signed in
 - **Daily Closing:** sales, money received by Cash/UPI/Card, udhaar given and old udhaar collected for any day.
 - **Product photos:** add a photo on the product form (resized in the browser); shown in the product list and while billing.
 - **App-like on phones:** bottom tab bar, full-screen when added to the home screen (web app manifest and icons). No separate app is needed.
+
+### Quotations, returns, units and supplier dues
+- **Quotations:** Quotations → New quotation. Print / PDF / WhatsApp it; "Make bill" turns it into a bill (stock changes only then).
+- **Sales return:** on a bill, "Return items". Stock goes back up; the value is taken off udhaar first and the rest is refunded (shown in Daily Closing). Reports are net of returns.
+- **Bigger unit:** on a product set e.g. "ton = 20 bag". Billing and Stock In can then use either unit; stock is kept in the base unit.
+- **Supplier dues:** Suppliers & Dues shows the balance to pay for each supplier (stock received at cost + old balance − payments), with a khata page and "Pay supplier". Stock In can record a payment too.

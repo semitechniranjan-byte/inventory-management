@@ -26,7 +26,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
         <div>
           <StockForm
             key={selected ?? 0}
-            products={insights.map((p) => ({ id: p.id, name: p.name, sku: p.sku, stock: p.stock, unit: p.unit, costPrice: p.costPrice }))}
+            products={insights.map((p) => ({ id: p.id, name: p.name, sku: p.sku, stock: p.stock, unit: p.unit, costPrice: p.costPrice, altUnit: p.altUnit, altFactor: p.altFactor }))}
             suppliers={suppliers.map((s) => s.name)}
             selected={selected}
             suggestedQty={sel && sel.status !== "ok" ? sel.suggestedOrderQty : undefined}

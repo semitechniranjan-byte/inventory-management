@@ -18,6 +18,8 @@ export type ProductInsight = {
   sku: string;
   brand: string | null;
   unit: string;
+  altUnit: string | null;
+  altFactor: number | null;
   stock: number;
   reorderLevel: number;
   leadTimeDays: number;
@@ -76,7 +78,7 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       orderBy: { name: "asc" },
     }),
     prisma.$queryRaw<{ productId: number; qty: bigint }[]>`
-      SELECT si."productId", SUM(si.quantity)::bigint AS qty
+      SELECT si."productId", SUM(si.quantity - si."returnedQty")::bigint AS qty
       FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
       WHERE s."createdAt" >= ${since}
       GROUP BY si."productId"`,
@@ -99,6 +101,8 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       sku: p.sku,
       brand: p.brand,
       unit: p.unit,
+      altUnit: p.altUnit && p.altFactor && p.altFactor > 1 ? p.altUnit : null,
+      altFactor: p.altUnit && p.altFactor && p.altFactor > 1 ? p.altFactor : null,
       stock: p.stock,
       reorderLevel: p.reorderLevel,
       leadTimeDays: p.leadTimeDays,

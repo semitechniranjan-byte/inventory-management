@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { saveSupplier } from "@/app/actions/suppliers";
 import Notice from "@/components/Notice";
 
-type S = { id: number; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null };
+type S = { id: number; name: string; phone: string | null; email: string | null; address: string | null; gstin: string | null; openingBalance?: number };
 
 export default function SupplierForm({ supplier, compact }: { supplier?: S; compact?: boolean }) {
   const [state, action, pending] = useActionState(saveSupplier, null);
@@ -21,6 +21,7 @@ export default function SupplierForm({ supplier, compact }: { supplier?: S; comp
         <div><label className="label">Email</label><input name="email" type="email" defaultValue={s?.email ?? ""} className="input" /></div>
         <div><label className="label">GSTIN</label><input name="gstin" defaultValue={s?.gstin ?? ""} className="input" /></div>
         <div className={compact ? "sm:col-span-2" : ""}><label className="label">Address</label><input name="address" defaultValue={s?.address ?? ""} className="input" /></div>
+        <div className={compact ? "sm:col-span-2" : ""}><label className="label">Old balance to pay (₹)</label><input name="openingBalance" type="number" min={0} step="0.01" defaultValue={s?.openingBalance || ""} className="input" placeholder="Amount owed before using this app" /></div>
       </div>
       {state?.error && <Notice tone="error">{state.error}</Notice>}
       {state?.ok && <Notice tone="success">{state.ok}</Notice>}

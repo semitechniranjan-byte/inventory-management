@@ -34,7 +34,7 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
 }
 
 /** Pages staff members may open. Everything else is admin-only. */
-const STAFF_PATHS = [/^\/sales(\/.*)?$/, /^\/dues$/, /^\/closing$/, /^\/api\/products\/\d+\/photo$/, /^\/stock$/, /^\/products$/, /^\/alerts$/, /^\/customers$/, /^\/account$/];
+const STAFF_PATHS = [/^\/sales(\/.*)?$/, /^\/quotations(\/.*)?$/, /^\/dues$/, /^\/closing$/, /^\/api\/products\/\d+\/photo$/, /^\/stock$/, /^\/products$/, /^\/alerts$/, /^\/customers$/, /^\/account$/];
 export function staffCanOpen(path: string) {
   return STAFF_PATHS.some((r) => r.test(path));
 }

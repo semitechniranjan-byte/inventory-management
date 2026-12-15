@@ -13,8 +13,8 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ p
   const q = sp.q?.trim();
   const [bills, shop] = await Promise.all([
     prisma.$queryRaw<{ id: number; invoiceNo: string; customerName: string | null; customerPhone: string | null; total: number; paid: number; createdAt: Date }[]>`
-      SELECT id, "invoiceNo", "customerName", "customerPhone", total::float AS total, paid::float AS paid, "createdAt"
-      FROM "Sale" WHERE total - paid > 0.009 ORDER BY "createdAt" ASC`,
+      SELECT id, "invoiceNo", "customerName", "customerPhone", (total - returned)::float AS total, paid::float AS paid, "createdAt"
+      FROM "Sale" WHERE total - returned - paid > 0.009 ORDER BY "createdAt" ASC`,
     getSettingsCached(),
   ]);
 

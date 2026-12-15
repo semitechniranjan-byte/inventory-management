@@ -2,6 +2,7 @@
  * WARNING: seedDemo() wipes all existing data. */
 import type { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { priceLines, type CartItem } from "../lib/billing";
 
 // deterministic random so every seed looks the same
 let s = 42;
@@ -74,13 +75,13 @@ const SUPPLIERS = [
 const STAFF = ["Owner", "Ravi Kumar", "Meena S"];
 
 /** Bump when the demo data changes; deploys with SEED_DEMO_DATA=true then reload it. */
-export const DEMO_VERSION = "small-2";
+export const DEMO_VERSION = "small-3";
 
 export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = console.log) {
   s = 42; // same demo data every time
   log("Clearing data...");
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Payment", "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
+    'TRUNCATE "SupplierPayment", "SaleReturnItem", "SaleReturn", "QuotationItem", "Quotation", "Payment", "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
   );
 
   log("Creating settings, users & suppliers...");
@@ -103,7 +104,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
     for (const c of cats) supplierIdFor.set(c, created.id);
   }
 
-  type Prod = { id: number; cost: number; sell: number; perDay: number; gst: number; serial: boolean; supplier: string };
+  type Prod = { id: number; cost: number; sell: number; perDay: number; gst: number; serial: boolean; supplier: string; supplierId: number | null };
   const prods: Prod[] = [];
   let skuN = 1000;
 
@@ -133,10 +134,12 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
             hsn,
             barcode: `890${String(1000000000 + skuN * 7919).slice(-10)}`,
             supplierId,
+            // cement is also sold / received by the ton (20 bags of 50 kg)
+            ...(sub === "Cement" && unit === "bag" && /50kg/.test(name) ? { altUnit: "ton", altFactor: 20 } : {}),
           },
         });
         const supplier = SUPPLIERS.find((x) => x.for.includes(sub) || x.for.includes(main))!.name;
-        prods.push({ id: p.id, cost, sell, perDay, gst, serial: false, supplier });
+        prods.push({ id: p.id, cost, sell, perDay, gst, serial: false, supplier, supplierId });
       }
     }
   }
@@ -227,6 +230,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
       quantity: Math.max(1, Math.round(p.perDay * between(25, 40))),
       unitCost: p.cost,
       supplier: p.supplier,
+      supplierId: p.supplierId,
       createdAt: new Date(now.getTime() - between(1, 40) * 86400000),
     }];
     await prisma.stockEntry.createMany({ data: entries });
@@ -250,6 +254,49 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
         items: { create: furniture.map((p) => ({ productId: p.id, quantity: 5, unitCost: p.costPrice })) },
       },
     });
+  }
+  log("Supplier payments, quotations & a return...");
+  // Pay most of what each supplier delivered, leaving a balance to show on the Suppliers page.
+  const bought = await prisma.$queryRaw<{ supplierId: number; amount: number }[]>`
+    SELECT "supplierId", SUM(quantity * "unitCost")::float AS amount FROM "StockEntry" WHERE "supplierId" IS NOT NULL GROUP BY "supplierId"`;
+  for (const [i, b] of bought.entries()) {
+    const share = [0.6, 1, 0.75, 0.5][i % 4];
+    const amount = Math.round((b.amount * share) / 1000) * 1000;
+    if (amount > 0) {
+      await prisma.supplierPayment.create({ data: { supplierId: b.supplierId, amount, mode: i % 2 ? "UPI" : "Bank", note: "Against bills", createdBy: "Owner", createdAt: new Date(now.getTime() - between(2, 15) * 86400000) } });
+    }
+  }
+  await prisma.supplier.update({ where: { id: 2 }, data: { openingBalance: 25000 } });
+
+  const all = await prisma.product.findMany();
+  const byName = (re: RegExp) => all.find((p) => re.test(p.name))!;
+  const mkQuote = async (n: number, customerName: string, customerPhone: string, days: number, status: string, items: CartItem[], discount = 0, note: string | null = null) => {
+    const bill = priceLines(all, items, discount);
+    await prisma.quotation.create({
+      data: {
+        quoteNo: `QT-${String(n).padStart(6, "0")}`, customerName, customerPhone, status, note, createdBy: "Owner",
+        subtotal: bill.gross, discount: bill.discount, taxTotal: bill.taxTotal, total: bill.total, validDays: 15,
+        createdAt: new Date(now.getTime() - days * 86400000),
+        items: { create: bill.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, gstRate: l.gstRate, taxAmount: l.taxAmount, unitQty: l.unitQty, unitLabel: l.unitLabel })) },
+      },
+    });
+  };
+  const opc = byName(/^OPC 53/), tmt = byName(/12mm/), sofa = byName(/3-Seater/), bed = all.find((p) => p.unit === "pcs" && /Bed/i.test(p.name) && !/Sofa/i.test(p.name)) ?? sofa;
+  await mkQuote(1, "Sharma Constructions", "9845000011", 1, "OPEN", [{ productId: opc.id, quantity: 5, unitPrice: Number(opc.sellPrice) * 20 - 200, alt: true }, { productId: tmt.id, quantity: 2, unitPrice: Number(tmt.sellPrice) }], 1000, "Delivery to site included. Rates valid for 15 days.");
+  await mkQuote(2, "Kavya Interiors", "9845000012", 3, "OPEN", [{ productId: sofa.id, quantity: 2, unitPrice: Number(sofa.sellPrice) }, { productId: bed.id, quantity: 1, unitPrice: Number(bed.sellPrice) }], 2000);
+  await mkQuote(3, "Rahul Verma", "9845000013", 20, "CANCELLED", [{ productId: bed.id, quantity: 1, unitPrice: Number(bed.sellPrice) }]);
+
+  // One bill with a returned item (paid in full, so the customer got a cash refund).
+  const retSale = await prisma.sale.findFirst({ where: { paymentMode: { not: "Credit" }, items: { some: { quantity: { gte: 2 } } }, createdAt: { lt: new Date(now.getTime() - 86400000) } }, orderBy: { createdAt: "desc" }, include: { items: true } });
+  const it = retSale?.items.find((x) => x.quantity >= 2);
+  if (retSale && it && Number(retSale.paid) >= Number(retSale.total)) {
+    const value = Math.round((Number(it.lineTotal) / it.quantity) * 100) / 100;
+    const at = new Date(retSale.createdAt.getTime() + 86400000);
+    await prisma.saleReturn.create({ data: { returnNo: "RET-000001", saleId: retSale.id, amount: value, refund: value, refundMode: "Cash", note: "Damaged in transport", createdBy: "Owner", createdAt: at, items: { create: { saleItemId: it.id, quantity: 1, amount: value } } } });
+    await prisma.saleItem.update({ where: { id: it.id }, data: { returnedQty: 1, returnedAmount: value } });
+    await prisma.product.update({ where: { id: it.productId }, data: { stock: { increment: 1 } } });
+    await prisma.sale.update({ where: { id: retSale.id }, data: { returned: value, paid: { decrement: value } } });
+    await prisma.payment.create({ data: { saleId: retSale.id, amount: -value, mode: "Cash", note: "Refund RET-000001", createdBy: "Owner", createdAt: at } });
   }
   log("Done. Logins: owner from .env (ADMIN_EMAIL/ADMIN_PASSWORD), staff@shop.com / staff123");
 }

@@ -4,20 +4,25 @@ import { X, ShoppingCart } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSale } from "@/app/actions/sales";
+import { createQuotation } from "@/app/actions/quotations";
 import { money } from "@/lib/format";
 import Thumb from "@/components/Thumb";
 
-type Prod = { id: number; name: string; sku: string; barcode: string | null; brand: string | null; unit: string; stock: number; sellPrice: number; gstRate: number; category: string; serialTracked: boolean; photo: string | null };
-type Line = { productId: number; quantity: number; unitPrice: number; serials: string };
+type Prod = { id: number; name: string; sku: string; barcode: string | null; brand: string | null; unit: string; altUnit: string | null; altFactor: number | null; stock: number; sellPrice: number; gstRate: number; category: string; serialTracked: boolean; photo: string | null };
+export type Line = { productId: number; quantity: number; unitPrice: number; serials: string; alt: boolean };
+export type SaleInitial = { customerName?: string; customerPhone?: string; discount?: number; lines?: Line[]; quoteId?: number; quoteNo?: string };
 
-export default function SaleForm({ products }: { products: Prod[] }) {
+export default function SaleForm({ products, mode = "sale", initial }: { products: Prod[]; mode?: "sale" | "quote"; initial?: SaleInitial }) {
+  const quote = mode === "quote";
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [lines, setLines] = useState<Line[]>(initial?.lines ?? []);
+  const [customerName, setCustomerName] = useState(initial?.customerName ?? "");
+  const [customerPhone, setCustomerPhone] = useState(initial?.customerPhone ?? "");
   const [paymentMode, setPaymentMode] = useState("Cash");
-  const [discount, setDiscount] = useState(0);
+  const [discount, setDiscount] = useState(initial?.discount ?? 0);
+  const [validDays, setValidDays] = useState(15);
+  const [note, setNote] = useState("");
   const [udhaar, setUdhaar] = useState(false);
   const [paidNow, setPaidNow] = useState("");
   const [showSerial, setShowSerial] = useState<Set<number>>(new Set());
@@ -34,10 +39,18 @@ export default function SaleForm({ products }: { products: Prod[] }) {
   const add = (p: Prod) => {
     setLines((ls) => {
       const ex = ls.find((l) => l.productId === p.id);
-      if (ex) return ls.map((l) => (l.productId === p.id ? { ...l, quantity: Math.min(l.quantity + 1, p.stock) } : l));
-      return [...ls, { productId: p.id, quantity: 1, unitPrice: p.sellPrice, serials: "" }];
+      if (ex) return ls.map((l) => (l.productId === p.id ? { ...l, quantity: quote ? l.quantity + 1 : Math.min(l.quantity + 1, Math.floor(p.stock / factorOf(p, l.alt))) } : l));
+      return [...ls, { productId: p.id, quantity: 1, unitPrice: p.sellPrice, serials: "", alt: false }];
     });
     setQ("");
+  };
+  const factorOf = (p: Prod, alt: boolean) => (alt && p.altUnit && p.altFactor ? p.altFactor : 1);
+  const baseQty = (l: Line) => l.quantity * factorOf(byId.get(l.productId)!, l.alt);
+  // Switch a line between the base unit and the bigger unit, converting the price too.
+  const setUnit = (l: Line, alt: boolean) => {
+    const p = byId.get(l.productId)!;
+    if (alt === l.alt || !p.altFactor) return;
+    update(l.productId, { alt, unitPrice: Math.round((alt ? l.unitPrice * p.altFactor : l.unitPrice / p.altFactor) * 100) / 100, quantity: 1 });
   };
   const update = (id: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.productId === id ? { ...l, ...patch } : l)));
   const remove = (id: number) => setLines((ls) => ls.filter((l) => l.productId !== id));
@@ -49,15 +62,21 @@ export default function SaleForm({ products }: { products: Prod[] }) {
     const lt = gross ? l.quantity * l.unitPrice * (1 - disc / gross) : 0;
     return a + (lt - lt / (1 + p.gstRate / 100));
   }, 0);
-  const overStock = lines.some((l) => l.quantity > (byId.get(l.productId)?.stock ?? 0));
-  const paid = udhaar ? Math.min(Math.max(0, Number(paidNow) || 0), total) : total;
+  const overStock = !quote && lines.some((l) => baseQty(l) > (byId.get(l.productId)?.stock ?? 0));
+  const paid = !quote && udhaar ? Math.min(Math.max(0, Number(paidNow) || 0), total) : total;
   const due = Math.round((total - paid) * 100) / 100;
   const needsCustomer = udhaar && due > 0 && !customerName.trim() && !customerPhone.trim();
 
   const submit = () => {
     setError(null);
     start(async () => {
-      const r = await createSale({ customerName, customerPhone, paymentMode, discount: disc, items: lines, paidNow: udhaar ? paid : undefined });
+      if (quote) {
+        const r = await createQuotation({ customerName, customerPhone, discount: disc, items: lines, validDays, note });
+        if (r.error) setError(r.error);
+        else router.push(`/quotations/${r.id}?new=1`);
+        return;
+      }
+      const r = await createSale({ customerName, customerPhone, paymentMode, discount: disc, items: lines, paidNow: udhaar ? paid : undefined, quoteId: initial?.quoteId });
       if (r.error) setError(r.error);
       else router.push(`/sales/${r.id}?new=1`);
     });
@@ -79,7 +98,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
               const code = q.trim().toLowerCase();
               const exact = products.find((p) => p.barcode?.toLowerCase() === code || p.sku.toLowerCase() === code);
               const hit = exact ?? results[0];
-              if (hit && hit.stock > 0) add(hit);
+              if (hit && (quote || hit.stock > 0)) add(hit);
               else if (hit) setError(`${hit.name} is out of stock`);
             }}
             placeholder="Type or scan barcode… e.g. cement, TMT, sofa"
@@ -91,7 +110,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                 <li key={p.id}>
                   <button
                     type="button"
-                    disabled={p.stock <= 0}
+                    disabled={!quote && p.stock <= 0}
                     onClick={() => add(p)}
                     className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 disabled:opacity-50"
                   >
@@ -121,7 +140,8 @@ export default function SaleForm({ products }: { products: Prod[] }) {
             <tbody className="divide-y divide-black/5">
               {lines.map((l) => {
                 const p = byId.get(l.productId)!;
-                const over = l.quantity > p.stock;
+                const over = !quote && baseQty(l) > p.stock;
+                const unitName = l.alt && p.altUnit ? p.altUnit : p.unit;
                 return (
                   <tr key={l.productId}>
                     <td className="td">
@@ -145,8 +165,17 @@ export default function SaleForm({ products }: { products: Prod[] }) {
                       )}
                     </div></div>
                     </td>
-                    <td className="td"><input type="number" min={1} max={p.stock} value={l.quantity} onChange={(e) => update(l.productId, { quantity: Math.max(0, Number(e.target.value)) })} className={`input ${over ? "border-red-400" : ""}`} /></td>
-                    <td className="td"><input type="number" min={0} step="0.01" value={l.unitPrice} onChange={(e) => update(l.productId, { unitPrice: Number(e.target.value) })} className="input" /></td>
+                    <td className="td">
+                      <input type="number" min={1} value={l.quantity} onChange={(e) => update(l.productId, { quantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`input ${over ? "border-red-400" : ""}`} />
+                      {p.altUnit && p.altFactor ? (
+                        <select value={l.alt ? "alt" : "base"} onChange={(e) => setUnit(l, e.target.value === "alt")} className="input mt-1 px-1.5 py-1 text-xs" aria-label="Unit">
+                          <option value="base">{p.unit}</option>
+                          <option value="alt">{p.altUnit}</option>
+                        </select>
+                      ) : <div className="mt-1 text-[11px] text-ink-2">{p.unit}</div>}
+                      {l.alt && <div className="mt-0.5 text-[11px] text-ink-2">= {baseQty(l)} {p.unit}</div>}
+                    </td>
+                    <td className="td"><input type="number" min={0} step="0.01" value={l.unitPrice} onChange={(e) => update(l.productId, { unitPrice: Number(e.target.value) })} className="input" /><div className="mt-1 text-[11px] text-ink-2">per {unitName}</div></td>
                     <td className="td tabular text-right font-medium">{money(l.quantity * l.unitPrice)}</td>
                     <td className="td"><button type="button" onClick={() => remove(l.productId)} className="text-ink-2 hover:text-red-600" aria-label="Remove"><X className="h-4 w-4" /></button></td>
                   </tr>
@@ -167,9 +196,16 @@ export default function SaleForm({ products }: { products: Prod[] }) {
       </div>
 
       <div className="card h-fit space-y-3 p-4">
-        <h2 className="font-semibold">Bill</h2>
+        <h2 className="font-semibold">{quote ? "Quotation" : "Bill"}</h2>
+        {initial?.quoteNo && <p className="rounded-lg bg-brand/10 px-3 py-2 text-xs text-brand">Billing from quotation {initial.quoteNo}. Check prices and stock, then complete the sale.</p>}
         <div><label className="label">Customer name</label><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="input" placeholder="Optional" /></div>
         <div><label className="label">Phone</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="input" placeholder="Optional" /></div>
+        {quote ? (
+          <div className="grid grid-cols-[110px_1fr] gap-3">
+            <div><label className="label">Valid for (days)</label><input type="number" min={1} max={365} value={validDays} onChange={(e) => setValidDays(Math.max(1, Number(e.target.value) || 1))} className="input" /></div>
+            <div><label className="label">Note</label><input value={note} onChange={(e) => setNote(e.target.value)} className="input" placeholder="e.g. Delivery extra" /></div>
+          </div>
+        ) : (<>
         <div>
           <label className="label">Payment</label>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
@@ -194,12 +230,13 @@ export default function SaleForm({ products }: { products: Prod[] }) {
             ))}
           </div>
         </div>
+        </>)}
         <div>
           <label className="label">Discount on bill (₹)</label>
           <input type="number" min={0} value={discount || ""} onChange={(e) => setDiscount(Number(e.target.value))} className="input" placeholder="0" />
         </div>
         <div className="tabular space-y-1 border-t border-black/10 pt-3 text-sm">
-          <div className="flex justify-between text-ink-2"><span>{lines.reduce((a, l) => a + l.quantity, 0)} items</span><span>{money(gross)}</span></div>
+          <div className="flex justify-between text-ink-2"><span>{lines.length} {lines.length === 1 ? "item" : "items"}</span><span>{money(gross)}</span></div>
           {disc > 0 && <div className="flex justify-between text-ink-2"><span>Discount</span><span>−{money(disc)}</span></div>}
           <div className="flex justify-between text-ink-2"><span>Incl. GST</span><span>{money(gst)}</span></div>
           <div className="flex items-baseline justify-between pt-1"><span className="font-medium">Total</span><span className="text-2xl font-semibold">{money(total)}</span></div>
@@ -213,7 +250,7 @@ export default function SaleForm({ products }: { products: Prod[] }) {
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {overStock && <p className="text-xs text-[#b42324]">Some quantities are more than available stock.</p>}
         <button onClick={submit} disabled={pending || !lines.length || overStock || needsCustomer} className="btn-primary w-full py-2.5">
-          {pending ? "Saving…" : "Complete sale"}
+          {pending ? "Saving…" : quote ? "Save quotation" : "Complete sale"}
         </button>
       </div>
     </div>

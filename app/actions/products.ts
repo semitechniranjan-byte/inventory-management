@@ -22,6 +22,8 @@ const schema = z.object({
   hsn: z.string().trim().optional(),
   barcode: z.string().trim().optional(),
   supplierId: z.coerce.number().int().optional(),
+  altUnit: z.string().trim().optional(),
+  altFactor: z.coerce.number().int().min(0).optional(),
 });
 
 export type FormState = { error?: string } | null;
@@ -38,7 +40,10 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   const id = Number(form.get("id") || 0);
   const r = parse(form);
   if ("error" in r) return { error: r.error };
-  const { stock, brand, hsn, barcode, supplierId, ...rest } = r.data;
+  const { stock, brand, hsn, barcode, supplierId, altUnit, altFactor, ...rest } = r.data;
+  const useAlt = !!altUnit && !!altFactor && altFactor > 1;
+  if (altUnit && !useAlt) return { error: "For the bigger unit, enter how many base units it holds (2 or more)" };
+  if (useAlt && altUnit.toLowerCase() === rest.unit.toLowerCase()) return { error: "The bigger unit must be different from the base unit" };
   const photoIn = String(form.get("photo") || "");
   if (photoIn && (!/^data:image\/(jpeg|png|webp);base64,/.test(photoIn) || photoIn.length > MAX_PHOTO_CHARS)) return { error: "Photo is too large or not an image" };
   const photo = photoIn
@@ -46,7 +51,7 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
     : form.get("removePhoto") === "1"
       ? { photo: null, photoUpdatedAt: null }
       : {};
-  const data = { ...rest, ...photo, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null };
+  const data = { ...rest, ...photo, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null, altUnit: useAlt ? altUnit : null, altFactor: useAlt ? altFactor : null };
   try {
     if (id) {
       await prisma.product.update({ where: { id }, data });

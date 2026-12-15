@@ -28,12 +28,12 @@ export async function salesSeries(period: Period): Promise<SeriesPoint[]> {
     { bucket: Date; revenue: Prisma.Decimal; profit: Prisma.Decimal; orders: bigint; units: bigint }[]
   >`
     WITH s AS (
-      SELECT s.id, s.total, date_trunc(${unit}, ${LOCAL('s."createdAt"')}) AS bucket
+      SELECT s.id, s.total - s.returned AS total, date_trunc(${unit}, ${LOCAL('s."createdAt"')}) AS bucket
       FROM "Sale" s
       WHERE ${LOCAL('s."createdAt"')} >= date_trunc(${unit}, ${NOW_LOCAL()}) - interval '${Prisma.raw(interval)}'
     ),
     i AS (
-      SELECT si."saleId", SUM(si.quantity) AS units, SUM(si."lineTotal" - si."unitCost" * si.quantity) AS profit
+      SELECT si."saleId", SUM(si.quantity - si."returnedQty") AS units, SUM((si."lineTotal" - si."returnedAmount") - si."unitCost" * (si.quantity - si."returnedQty")) AS profit
       FROM "SaleItem" si GROUP BY si."saleId"
     )
     SELECT s.bucket, SUM(s.total) AS revenue, COALESCE(SUM(i.profit),0) AS profit,
@@ -89,10 +89,10 @@ export async function salesKpis(): Promise<Record<Period, Kpi>> {
     const [r] = await prisma.$queryRaw<
       { revenue: Prisma.Decimal | null; profit: Prisma.Decimal | null; orders: bigint; units: bigint | null }[]
     >`
-      SELECT SUM(si."lineTotal") AS revenue,
-             SUM(si."lineTotal" - si."unitCost" * si.quantity) AS profit,
+      SELECT SUM(si."lineTotal" - si."returnedAmount") AS revenue,
+             SUM((si."lineTotal" - si."returnedAmount") - si."unitCost" * (si.quantity - si."returnedQty")) AS profit,
              COUNT(DISTINCT s.id)::bigint AS orders,
-             SUM(si.quantity)::bigint AS units
+             SUM(si.quantity - si."returnedQty")::bigint AS units
       FROM "Sale" s JOIN "SaleItem" si ON si."saleId" = s.id
       WHERE ${LOCAL('s."createdAt"')} >= date_trunc(${unit}, ${NOW_LOCAL()})`;
     result[p] = {
@@ -109,7 +109,7 @@ export async function salesKpis(): Promise<Record<Period, Kpi>> {
 export async function salesByCategory(period: Period) {
   const unit = Prisma.raw(`'${period}'`);
   const rows = await prisma.$queryRaw<{ name: string; revenue: Prisma.Decimal; units: bigint }[]>`
-    SELECT COALESCE(pc.name, c.name) AS name, SUM(si."lineTotal") AS revenue, SUM(si.quantity)::bigint AS units
+    SELECT COALESCE(pc.name, c.name) AS name, SUM(si."lineTotal" - si."returnedAmount") AS revenue, SUM(si.quantity - si."returnedQty")::bigint AS units
     FROM "SaleItem" si
     JOIN "Sale" s ON s.id = si."saleId"
     JOIN "Product" p ON p.id = si."productId"
@@ -124,7 +124,7 @@ export async function salesByCategory(period: Period) {
 export async function topProducts(period: Period, limit = 8) {
   const unit = Prisma.raw(`'${period}'`);
   const rows = await prisma.$queryRaw<{ id: number; name: string; units: bigint; revenue: Prisma.Decimal }[]>`
-    SELECT p.id, p.name, SUM(si.quantity)::bigint AS units, SUM(si."lineTotal") AS revenue
+    SELECT p.id, p.name, SUM(si.quantity - si."returnedQty")::bigint AS units, SUM(si."lineTotal" - si."returnedAmount") AS revenue
     FROM "SaleItem" si
     JOIN "Sale" s ON s.id = si."saleId"
     JOIN "Product" p ON p.id = si."productId"
