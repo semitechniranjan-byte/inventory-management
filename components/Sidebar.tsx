@@ -123,12 +123,12 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
         </div>
       </nav>
       {open && <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[#d5e3f5] bg-[#eef4fc] text-[#1d3354] shadow-xl transition-transform duration-200 print:hidden lg:w-60 lg:shadow-none lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex items-center gap-2.5 border-b border-[#d5e3f5] px-5 py-3.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-white shadow-sm"><Boxes className="h-4.5 w-4.5" /></div>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-gradient-to-b from-[#1f66c9] to-[#1652a8] text-white shadow-xl transition-transform duration-200 print:hidden lg:w-60 lg:shadow-none lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="flex items-center gap-2.5 border-b border-white/15 px-5 py-3.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#1f66c9] shadow-sm"><Boxes className="h-4.5 w-4.5" /></div>
           <div className="min-w-0">
-            <div className="truncate font-semibold leading-tight text-[#13284a]">{shop}</div>
-            <div className="text-xs text-[#4f6b93]">Inventory manager</div>
+            <div className="truncate font-semibold leading-tight text-white">{shop}</div>
+            <div className="text-xs text-white/70">Inventory manager</div>
           </div>
         </div>
         <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
@@ -137,7 +137,7 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
             if (!items.length) return null;
             return (
               <div key={i}>
-                {sec.title && <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#6f86a8]">{sec.title}</div>}
+                {sec.title && <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/55">{sec.title}</div>}
                 <div className="space-y-0.5">
                   {items.map((n) => {
                     const on = active(n.href);
@@ -146,9 +146,9 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
                         key={n.href}
                         href={n.href}
                         onClick={() => setOpen(false)}
-                        className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors lg:py-1.5 ${on ? "bg-brand font-medium text-white shadow-sm" : "text-[#2a4268] hover:bg-white hover:text-[#13284a]"}`}
+                        className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors lg:py-1.5 ${on ? "bg-white font-semibold text-[#1652a8] shadow-sm" : "text-white/85 hover:bg-white/12 hover:text-white"}`}
                       >
-                        <n.icon className={`h-4 w-4 ${on ? "text-white" : "text-[#5a77a0]"}`} aria-hidden />
+                        <n.icon className={`h-4 w-4 ${on ? "text-[#1f66c9]" : "text-white/70"}`} aria-hidden />
                         <span className="flex-1">{n.label}</span>
                         {n.badge && alertCount > 0 && <span className="rounded-full bg-critical px-2 py-0.5 text-xs font-semibold text-white">{alertCount}</span>}
                       </Link>
@@ -159,16 +159,16 @@ export default function Sidebar({ alertCount, alertList, shop, user }: { alertCo
             );
           })}
         </nav>
-        <div className="flex items-center gap-2.5 border-t border-[#d5e3f5] px-4 py-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-xs font-semibold text-[#1757ac]">
+        <div className="flex items-center gap-2.5 border-t border-white/15 px-4 py-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-semibold text-white">
             {user.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1 text-xs">
-            <div className="truncate font-medium text-[#13284a]">{user.name}</div>
-            <div className="text-[#5a77a0]">{isAdmin ? "Owner / Admin" : "Staff"}</div>
+            <div className="truncate font-medium text-white">{user.name}</div>
+            <div className="text-white/65">{isAdmin ? "Owner / Admin" : "Staff"}</div>
           </div>
           <form action={logout}>
-            <button className="rounded-lg p-2 text-[#4f6b93] hover:bg-white hover:text-[#13284a]" title="Sign out" aria-label="Sign out">
+            <button className="rounded-lg p-2 text-white/75 hover:bg-white/12 hover:text-white" title="Sign out" aria-label="Sign out">
               <LogOut className="h-4 w-4" aria-hidden />
             </button>
           </form>
