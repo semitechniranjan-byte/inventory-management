@@ -1,7 +1,8 @@
-/* Runs during the Vercel build. Loads demo data ONLY when SEED_DEMO_DATA=true
- * and the database has no products yet – it never touches real data. */
+/* Runs during the Vercel build. It NEVER deletes or replaces data.
+ * Demo data is loaded only when SEED_DEMO_DATA=true AND the database is brand new
+ * (no products, no sales, never reset, never seeded before). */
 import { PrismaClient } from "@prisma/client";
-import { DEMO_VERSION, seedDemo } from "./demo-data";
+import { seedDemo } from "./demo-data";
 
 async function run() {
   if (process.env.SEED_DEMO_DATA !== "true") {
@@ -10,29 +11,16 @@ async function run() {
   }
   const prisma = new PrismaClient();
   try {
-    // One-time cleanup: the first demo had mobile-shop data. Replace it with the
-    // construction & furniture demo data (only the old demo categories trigger this).
-    const oldDemo = await prisma.category.count({ where: { name: { in: ["Mobiles", "Tablets", "Laptops", "Accessories"] } } });
-    // Older (bigger) demo data still loaded? It is recognised by the demo supplier and a
-    // missing/different demoVersion. Real data (demo suppliers deleted) is never touched.
-    const demoSupplier = await prisma.supplier.count({ where: { name: "Sri Balaji Steel Traders" } });
-    const version = await prisma.setting.findUnique({ where: { key: "demoVersion" } });
-    if (demoSupplier > 0 && version?.value !== DEMO_VERSION) {
-      console.log("[seed] older demo data found – replacing with the smaller demo data");
-      await seedDemo(prisma, (m) => console.log("[seed]", m));
+    const [products, sales, marker] = await Promise.all([
+      prisma.product.count(),
+      prisma.sale.count(),
+      prisma.setting.count({ where: { key: { in: ["demoVersion", "dataResetAt"] } } }),
+    ]);
+    if (products > 0 || sales > 0 || marker > 0) {
+      console.log("[seed] database already in use – demo data not loaded (existing data is never touched)");
       return;
     }
-    if (oldDemo > 0) {
-      console.log("[seed] old mobile-shop demo data found – replacing with construction & furniture demo data");
-      await seedDemo(prisma, (m) => console.log("[seed]", m));
-      return;
-    }
-    const products = await prisma.product.count();
-    if (products > 0) {
-      console.log(`[seed] database already has ${products} products – skipping demo data`);
-      return;
-    }
-    console.log("[seed] empty database – loading demo data");
+    console.log("[seed] brand-new database – loading demo data");
     await seedDemo(prisma, (m) => console.log("[seed]", m));
   } finally {
     await prisma.$disconnect();

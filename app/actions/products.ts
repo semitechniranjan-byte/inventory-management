@@ -9,10 +9,10 @@ import { MAX_PHOTO_CHARS } from "@/lib/photo";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
-  sku: z.string().trim().min(1, "SKU is required"),
+  sku: z.string().trim().optional(),
   brand: z.string().trim().optional(),
   categoryId: z.coerce.number().int().positive("Choose a category"),
-  unit: z.string().trim().min(1).default("pcs"),
+  unit: z.string().trim().min(1, "Enter a unit, e.g. Bag or Piece"),
   costPrice: z.coerce.number().min(0, "Cost must be 0 or more"),
   sellPrice: z.coerce.number().min(0, "Price must be 0 or more"),
   stock: z.coerce.number().int().min(0).optional(),
@@ -51,7 +51,15 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
     : form.get("removePhoto") === "1"
       ? { photo: null, photoUpdatedAt: null }
       : {};
-  const data = { ...rest, ...photo, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null, altUnit: useAlt ? altUnit : null, altFactor: useAlt ? altFactor : null };
+  if (id) {
+    const cur = await prisma.product.findUnique({ where: { id }, select: { categoryId: true } });
+    // An inactive category can be kept, but not newly chosen.
+    if (cur?.categoryId !== rest.categoryId && !(await prisma.category.findFirst({ where: { id: rest.categoryId, active: true } })))
+      return { error: "That category is inactive – activate it on the Categories page first" };
+  }
+  const sku = r.data.sku || (await nextSku(rest.categoryId));
+  if (brand) await rememberBrand(brand, rest.categoryId);
+  const data = { ...rest, sku, ...photo, brand: brand || null, hsn: hsn || null, barcode: barcode || null, supplierId: supplierId || null, altUnit: useAlt ? altUnit : null, altFactor: useAlt ? altFactor : null };
   try {
     if (id) {
       await prisma.product.update({ where: { id }, data });
@@ -69,6 +77,24 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   }
   refreshData();
   redirect("/products");
+}
+
+/** e.g. CEM-0007 – first letters of the category plus a running number. */
+async function nextSku(categoryId: number) {
+  const cat = await prisma.category.findUnique({ where: { id: categoryId } });
+  const prefix = (cat?.name.replace(/[^a-z]/gi, "").slice(0, 3) || "PRD").toUpperCase();
+  let n = (await prisma.product.count()) + 1;
+  for (;;) {
+    const sku = `${prefix}-${String(n).padStart(4, "0")}`;
+    if (!(await prisma.product.findUnique({ where: { sku } }))) return sku;
+    n++;
+  }
+}
+
+/** A brand typed on a product is added to that category's brand list. */
+async function rememberBrand(name: string, categoryId: number) {
+  const known = await prisma.brand.findFirst({ where: { categoryId, name: { equals: name, mode: "insensitive" } } });
+  if (!known) await prisma.brand.create({ data: { name, categoryId } }).catch(() => {});
 }
 
 export async function deleteProduct(form: FormData) {

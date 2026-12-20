@@ -28,6 +28,7 @@ export type ProductInsight = {
   categoryId: number;
   categoryName: string;
   mainCategoryName: string;
+  categoryLabel: string;
   soldLast30: number;
   avgDailySales: number;
   daysLeft: number | null; // null = no recent sales, cannot predict
@@ -111,6 +112,8 @@ export async function getProductInsights(opts: { includeInactive?: boolean } = {
       categoryId: p.categoryId,
       categoryName: p.category.name,
       mainCategoryName: p.category.parent?.name ?? p.category.name,
+      /** "Cement", or "Main › Sub" for an old sub-category */
+      categoryLabel: p.category.parent ? `${p.category.parent.name} › ${p.category.name}` : p.category.name,
       soldLast30,
       photo: photoUrl(p),
       ...a,

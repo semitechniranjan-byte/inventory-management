@@ -19,9 +19,33 @@ model Category {
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
   children  Category[] @relation("CategoryTree")
   products  Product[]
+  brands    Brand[]
+  /// Hidden from new products when false (old products and history stay).
+  active    Boolean    @default(true)
   createdAt DateTime   @default(now())
 
   @@unique([name, parentId])
+}
+
+/// Brand suggestions per category. Product.brand stays free text, so any name works.
+model Brand {
+  id         Int       @id @default(autoincrement())
+  name       String
+  categoryId Int?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  @@unique([name, categoryId])
+}
+
+/// Saved customers. The Customers page also lists everyone found on bills.
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String?
+  gstin     String?
+  address   String?
+  createdAt DateTime @default(now())
 }
 
 model Product {

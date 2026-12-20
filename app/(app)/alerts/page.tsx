@@ -52,7 +52,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium leading-snug hover:underline">{p.name}</Link> : <span className="font-medium leading-snug">{p.name}</span>}
-                  <div className="mt-0.5 text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName} · delivery {p.leadTimeDays}d</div>
+                  <div className="mt-0.5 text-xs text-ink-2">{p.categoryLabel} · delivery {p.leadTimeDays}d</div>
                 </div>
                 <StatusBadge status={p.status} />
               </div>
@@ -88,7 +88,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link> : <span className="font-medium">{p.name}</span>}
-                  <div className="text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName} · delivery {p.leadTimeDays}d</div>
+                  <div className="text-xs text-ink-2">{p.categoryLabel} · delivery {p.leadTimeDays}d</div>
                 </td>
                 <td className="td tabular text-right font-semibold">{num(p.stock)} <span className="text-xs font-normal text-ink-2">{p.unit}</span></td>
                 <td className="td tabular text-right">{num(p.reorderLevel)}</td>

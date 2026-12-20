@@ -15,9 +15,9 @@ type P = [name: string, brand: string, unit: string, cost: number, sell: number,
 const CATALOG: Record<string, Record<string, P[]>> = {
   Construction: {
     Iron: [
-      ["TMT Bar Fe550D 8mm", "TATA Tiscon", "ton", 56500, 63000, 0.35, 5],
-      ["TMT Bar Fe550D 10mm", "TATA Tiscon", "ton", 56000, 62500, 0.45, 5],
-      ["TMT Bar Fe550D 12mm", "TATA Tiscon", "ton", 55800, 62000, 0.55, 5],
+      ["TMT Bar Fe550D 8mm", "Tata Tiscon", "ton", 56500, 63000, 0.35, 5],
+      ["TMT Bar Fe550D 10mm", "Tata Tiscon", "ton", 56000, 62500, 0.45, 5],
+      ["TMT Bar Fe550D 12mm", "Tata Tiscon", "ton", 55800, 62000, 0.55, 5],
       ["TMT Bar Fe500D 16mm", "JSW Neosteel", "ton", 54500, 60500, 0.3, 6],
       ["TMT Bar Fe500D 20mm", "JSW Neosteel", "ton", 54200, 60000, 0.15, 7],
       ["Binding Wire 18G", "Generic", "kg", 70, 95, 14, 4],
@@ -61,6 +61,14 @@ const CATALOG: Record<string, Record<string, P[]>> = {
 };
 
 
+/** Starting categories and brand suggestions (same as the database migration). */
+const DEFAULT_BRANDS: Record<string, string[]> = {
+  Cement: ["UltraTech", "ACC", "Ambuja", "Shree Cement", "Dalmia", "JK Cement", "Other"],
+  "Steel & Rods (TMT Bars)": ["Tata Tiscon", "JSW Neosteel", "SAIL", "Jindal Panther", "Kamdhenu", "Other"],
+  Furniture: ["Godrej Interio", "Nilkamal", "Durian", "Wakefit", "Local / Handmade", "Other"],
+  Miscellaneous: [],
+};
+
 // GST % and HSN code per sub-category
 const TAX: Record<string, [number, string]> = {
   Iron: [18, "7214"], Cement: [28, "2523"], Sofa: [18, "9401"], Bed: [18, "9403"], Table: [18, "9403"], Chair: [18, "9401"],
@@ -81,7 +89,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   s = 42; // same demo data every time
   log("Clearing data...");
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "SupplierPayment", "SaleReturnItem", "SaleReturn", "QuotationItem", "Quotation", "Payment", "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Brand", "Customer", "CashClose", "SupplierPayment", "SaleReturnItem", "SaleReturn", "QuotationItem", "Quotation", "Payment", "SaleItem", "Sale", "StockEntry", "PurchaseOrderItem", "PurchaseOrder", "Product", "Supplier", "Category", "User", "Setting" RESTART IDENTITY CASCADE',
   );
 
   log("Creating settings, users & suppliers...");
@@ -109,12 +117,18 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   let skuN = 1000;
 
   log("Creating categories & products...");
+  // Four flat starting categories, each with a short brand list.
+  const catId = new Map<string, number>();
+  for (const [name, brands] of Object.entries(DEFAULT_BRANDS)) {
+    const c = await prisma.category.create({ data: { name } });
+    catId.set(name, c.id);
+    if (brands.length) await prisma.brand.createMany({ data: brands.map((b) => ({ name: b, categoryId: c.id })) });
+  }
   for (const [main, subs] of Object.entries(CATALOG)) {
     // Keep the demo small: 3 items per construction type, 2 per furniture type (14 products).
     const perSub = main === "Construction" ? 3 : 2;
-    const parent = await prisma.category.create({ data: { name: main } });
     for (const [sub, items] of Object.entries(subs)) {
-      const cat = await prisma.category.create({ data: { name: sub, parentId: parent.id } });
+      const cat = { id: catId.get(sub === "Iron" ? "Steel & Rods (TMT Bars)" : sub === "Cement" ? "Cement" : "Furniture")! };
       for (const [name, brand, unit, cost, sell, perDay, lead] of items.slice(0, perSub)) {
         const [gst, hsn] = TAX[sub] ?? [18, null];
         const supplierId = supplierIdFor.get(sub) ?? supplierIdFor.get(main) ?? null;

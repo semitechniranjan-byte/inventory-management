@@ -7,29 +7,42 @@ import { waLink } from "@/lib/whatsapp";
 import { date, money, num } from "@/lib/format";
 import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-type Row = { total_count: bigint; key: string; name: string | null; phone: string | null; visits: bigint; spent: number; last: Date; first: Date };
+type Row = { total_count: bigint; key: string; name: string | null; phone: string | null; visits: bigint; spent: number; last: Date | null; first: Date };
 
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string; page?: string }> }) {
   const sp = await searchParams;
   const q = `%${(sp.q || "").trim()}%`;
   const page = pageNumber(sp.page);
+  // Everyone on bills, plus saved customers (kept when transactions are reset) with no bills yet.
   const rows = await prisma.$queryRaw<Row[]>`
-    SELECT COALESCE("customerPhone", lower("customerName")) AS key,
-           MAX("customerName") AS name, MAX("customerPhone") AS phone,
-           COUNT(*)::bigint AS visits, SUM(total)::float AS spent,
-           MAX("createdAt") AS last, MIN("createdAt") AS first,
-           COUNT(*) OVER()::bigint AS total_count
-    FROM "Sale"
-    WHERE ("customerPhone" IS NOT NULL OR "customerName" IS NOT NULL)
-      AND (COALESCE("customerName", '') ILIKE ${q} OR COALESCE("customerPhone", '') ILIKE ${q})
-    GROUP BY 1
+    WITH billed AS (
+      SELECT COALESCE("customerPhone", lower("customerName")) AS key,
+             MAX("customerName") AS name, MAX("customerPhone") AS phone,
+             COUNT(*)::bigint AS visits, SUM(total - returned)::float AS spent,
+             MAX("createdAt") AS last, MIN("createdAt") AS first
+      FROM "Sale"
+      WHERE "customerPhone" IS NOT NULL OR "customerName" IS NOT NULL
+      GROUP BY 1
+    ), saved AS (
+      SELECT DISTINCT ON (COALESCE(phone, lower(name))) COALESCE(phone, lower(name)) AS key, name, phone,
+             0::bigint AS visits, 0::float AS spent, NULL::timestamp AS last, "createdAt" AS first
+      FROM "Customer"
+      ORDER BY COALESCE(phone, lower(name)), "createdAt"
+    ), everyone AS (
+      SELECT * FROM billed
+      UNION ALL
+      SELECT * FROM saved WHERE key NOT IN (SELECT key FROM billed)
+    )
+    SELECT *, COUNT(*) OVER()::bigint AS total_count
+    FROM everyone
+    WHERE COALESCE(name, '') ILIKE ${q} OR COALESCE(phone, '') ILIKE ${q}
     ORDER BY ${sp.sort === "recent" ? prismaRecent : prismaSpent}
     LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`;
   const total = rows.length ? Number(rows[0].total_count) : 0;
   const sort = sp.sort === "recent" ? "recent" : "spent";
   return (
     <>
-      <PageHeader title="Customers" subtitle="Built automatically from bills that have a customer name or phone" />
+      <PageHeader title="Customers" subtitle="Everyone with a name or phone on a bill – kept even after a data reset" />
       <form className="card mb-4 grid grid-cols-[1fr_auto] items-end gap-3 p-3 md:flex md:flex-wrap">
         <div className="col-span-2 md:min-w-48 md:flex-1"><label className="label">Search</label><input name="q" defaultValue={sp.q} placeholder="Name or phone" className="input" /></div>
         <div>
@@ -50,7 +63,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 </div>
                 <div className="mt-0.5 flex justify-between gap-2 text-xs text-ink-2">
                   <span className="truncate">{r.phone ?? "no phone"}</span>
-                  <span className="shrink-0">{num(Number(r.visits))} bills · last {date(r.last)}</span>
+                  <span className="shrink-0">{r.last ? <>{num(Number(r.visits))} bills · last {date(r.last)}</> : "no bills yet"}</span>
                 </div>
               </Link>
               {r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost shrink-0 px-2 py-1.5" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}
@@ -71,7 +84,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 <td className="td tabular text-right">{num(Number(r.visits))}</td>
                 <td className="td tabular text-right font-medium">{money(r.spent)}</td>
                 <td className="td text-ink-2">{date(r.first)}</td>
-                <td className="td text-ink-2">{date(r.last)}</td>
+                <td className="td text-ink-2">{r.last ? date(r.last) : "—"}</td>
                 <td className="td">{r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2 py-1 text-xs" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}</td>
               </tr>
             ))}
@@ -84,5 +97,5 @@ export default async function Customers({ searchParams }: { searchParams: Promis
   );
 }
 
-const prismaRecent = Prisma.raw("last DESC");
+const prismaRecent = Prisma.raw("last DESC NULLS LAST, name");
 const prismaSpent = Prisma.raw("spent DESC");

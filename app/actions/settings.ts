@@ -25,17 +25,3 @@ export async function saveSettings(_: unknown, form: FormData) {
 }
 
 /** Wipes everything and reloads the demo data (admin only). */
-export async function resetDemoData(_: unknown, form: FormData) {
-  await requireAdmin();
-  if (form.get("confirm") !== "RESET") return { error: 'Type RESET in capitals to confirm' };
-  const [{ seedDemo }, { PrismaClient }] = await Promise.all([import("@/prisma/demo-data"), import("@prisma/client")]);
-  const client = new PrismaClient(); // plain client: the seed writes every column
-  try {
-    await seedDemo(client, () => {});
-  } finally {
-    await client.$disconnect();
-  }
-  updateTag("settings");
-  refreshData();
-  return { ok: "Demo data loaded – sales history now runs up to today." };
-}

@@ -1,14 +1,14 @@
 import ProductForm from "@/components/ProductForm";
 import { PageHeader } from "@/components/ui";
-import { getCategoryTree } from "@/lib/categories";
+import { getCategoryOptions, unitOptions } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 
 export default async function NewProduct() {
-  const [cats, count, suppliers] = await Promise.all([getCategoryTree(), prisma.product.count(), prisma.supplier.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } })]);
+  const [cats, units, suppliers] = await Promise.all([getCategoryOptions(), unitOptions(), prisma.supplier.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } })]);
   return (
     <>
-      <PageHeader title="Add product" subtitle="Construction material, furniture – anything you sell" />
-      <ProductForm categories={cats} suppliers={suppliers} suggestedSku={`SKU-${String(count + 1001)}`} />
+      <PageHeader title="Add product" subtitle="Only the first box is needed – the rest is optional" />
+      <ProductForm categories={cats} units={units} suppliers={suppliers} />
     </>
   );
 }

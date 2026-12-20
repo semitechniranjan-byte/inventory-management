@@ -53,12 +53,12 @@ export default async function Products({ searchParams }: { searchParams: Promise
           <label className="label">Category</label>
           <select name="cat" defaultValue={sp.cat ?? ""} className="input">
             <option value="">All categories</option>
-            {cats.map((c) => (
+            {cats.map((c) => c.children.length ? (
               <optgroup key={c.id} label={c.name}>
                 <option value={c.id}>All {c.name}</option>
                 {c.children.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </optgroup>
-            ))}
+            ) : <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
         <div>
@@ -82,7 +82,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                 <Thumb src={p.photo} size={48} alt={p.name} />
                 <div className="min-w-0 flex-1">
                   {isAdmin ? <Link href={`/products/${p.id}`} className="font-medium leading-snug hover:underline">{p.name}</Link> : <span className="font-medium leading-snug">{p.name}</span>}
-                  <div className="mt-0.5 text-xs text-ink-2">{p.mainCategoryName} › {p.categoryName}{p.brand ? ` · ${p.brand}` : ""}</div>
+                  <div className="mt-0.5 text-xs text-ink-2">{p.categoryLabel}{p.brand ? ` · ${p.brand}` : ""}</div>
                 </div>
                 <StatusBadge status={p.status} />
               </div>
@@ -132,7 +132,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                     </div>
                   </div>
                 </td>
-                <td className="td text-xs"><span className="text-ink-2">{p.mainCategoryName} ›</span> {p.categoryName}</td>
+                <td className="td text-xs">{p.categoryLabel}{p.brand ? <div className="text-ink-2">{p.brand}</div> : null}</td>
                 <td className="td tabular text-right">{money(p.sellPrice)}</td>
                 <td className="td tabular text-right"><b>{num(p.stock)}</b> <span className="text-xs text-ink-2">{p.unit}</span></td>
                 <td className="td tabular text-right">{num(p.soldLast30)}</td>

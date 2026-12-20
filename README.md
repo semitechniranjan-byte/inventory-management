@@ -164,3 +164,12 @@ middleware.ts       redirects to /login when not signed in
 - **Daily closing:** cash drawer check (opening cash, counted cash, difference).
 - **Dashboard:** customer dues and amount to pay suppliers. Phone billing keeps the total and save button at the bottom.
 
+
+## Simplified redesign (light theme)
+
+- **Dashboard** fits about one laptop screen: 6 key figures (today, month, stock value, customer outstanding, supplier payables, products), a compact revenue + gross-profit chart (daily / monthly / yearly), sales by category, low stock, recent sales and top sellers. All figures come from the database.
+- **Categories** start as four: Cement, Steel & Rods (TMT Bars), Furniture, Miscellaneous. The owner can add, rename and deactivate categories; a category with products cannot be deleted.
+- **Brands** are suggestions per category (searchable). Any brand name can be typed; a new name is added to that category's list. Brand is optional.
+- **Add product** needs only: name, category, brand, unit, purchase price, selling price, initial stock, minimum stock alert. GST, code (auto-generated), supplier, bigger unit and photo are under "More options".
+- **Reset data** (Shop Settings, owner only): download a backup, see exactly what will be deleted and kept, tick the backup box and type `RESET`. It clears transactions only – products, current stock, categories, brands, suppliers, customers, logins and settings stay. Setting all stock to zero is a separate step (type `ZERO`).
+- Deploys never delete or reload data. Demo data is loaded only into a brand-new, empty database when `SEED_DEMO_DATA=true`.

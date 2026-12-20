@@ -7,7 +7,7 @@ import { photoUrl } from "@/lib/photo";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { deleteProduct, restoreProduct } from "@/app/actions/products";
 import { adjustStock } from "@/app/actions/stock";
-import { getCategoryTree } from "@/lib/categories";
+import { getCategoryOptions, unitOptions } from "@/lib/categories";
 import { analyse, ANALYSIS_DAYS } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { date, dateTime, money, num } from "@/lib/format";
@@ -16,9 +16,10 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   if (!id) notFound();
   const since = new Date(Date.now() - ANALYSIS_DAYS * 86400000);
-  const [p, cats, sold30, soldAll, entries, recentSales, suppliers] = await Promise.all([
+  const [p, cats, units, sold30, soldAll, entries, recentSales, suppliers] = await Promise.all([
     prisma.product.findUnique({ where: { id } }),
-    getCategoryTree(),
+    getCategoryOptions({ includeInactive: true }),
+    unitOptions(),
     prisma.saleItem.aggregate({ where: { productId: id, sale: { createdAt: { gte: since } } }, _sum: { quantity: true } }),
     prisma.saleItem.aggregate({ where: { productId: id }, _sum: { quantity: true, lineTotal: true } }),
     prisma.stockEntry.findMany({ where: { productId: id }, orderBy: { createdAt: "desc" }, take: 8 }),
@@ -63,7 +64,8 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
 
       <div className="space-y-4">
         <ProductForm
-          categories={cats}
+          categories={cats.filter((c) => c.active || c.id === p.categoryId)}
+          units={units}
           suppliers={suppliers}
           product={{ ...p, costPrice: Number(p.costPrice), sellPrice: Number(p.sellPrice), gstRate: Number(p.gstRate), photoUrl: photoUrl(p) }}
         />
