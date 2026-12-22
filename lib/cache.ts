@@ -12,7 +12,7 @@ export const getAlertListCached = unstable_cache(
   ["alert-list"],
   { revalidate: 60, tags: ["inventory"] },
 );
-export const getSettingsCached = unstable_cache(getSettings, ["settings"], { revalidate: 3600, tags: ["settings"] });
+export const getSettingsCached = unstable_cache(getSettings, ["settings-v2"], { revalidate: 3600, tags: ["settings"] });
 
 /** Call after any change to products, stock, sales or orders. */
 export function refreshData() {
