@@ -1,4 +1,7 @@
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Trash2 } from "lucide-react";
+import { removeCustomer } from "@/app/actions/customers";
+import ConfirmButton from "@/components/ConfirmButton";
+import { getSession } from "@/lib/session";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -23,13 +26,16 @@ export default async function Customers({ searchParams }: { searchParams: Promis
       FROM "Sale"
       WHERE "customerPhone" IS NOT NULL OR "customerName" IS NOT NULL
       GROUP BY 1
+    ), hidden AS (
+      SELECT COALESCE(phone, lower(name)) AS key, MAX("hiddenAt") AS at FROM "Customer" WHERE "hiddenAt" IS NOT NULL GROUP BY 1
     ), saved AS (
       SELECT DISTINCT ON (COALESCE(phone, lower(name))) COALESCE(phone, lower(name)) AS key, name, phone,
              0::bigint AS visits, 0::float AS spent, NULL::timestamp AS last, "createdAt" AS first
-      FROM "Customer"
+      FROM "Customer" WHERE "hiddenAt" IS NULL
       ORDER BY COALESCE(phone, lower(name)), "createdAt"
     ), everyone AS (
-      SELECT * FROM billed
+      -- a removed customer shows again only after a newer bill
+      SELECT b.* FROM billed b LEFT JOIN hidden h ON h.key = b.key WHERE h.at IS NULL OR b.last > h.at
       UNION ALL
       SELECT * FROM saved WHERE key NOT IN (SELECT key FROM billed)
     )
@@ -38,6 +44,19 @@ export default async function Customers({ searchParams }: { searchParams: Promis
     WHERE COALESCE(name, '') ILIKE ${q} OR COALESCE(phone, '') ILIKE ${q}
     ORDER BY ${sp.sort === "recent" ? prismaRecent : prismaSpent}
     LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`;
+  const isAdmin = (await getSession())?.role === "ADMIN";
+  const del = (r: Row) => isAdmin && (
+    <form action={removeCustomer} className="shrink-0">
+      <input type="hidden" name="name" value={r.name ?? ""} />
+      <input type="hidden" name="phone" value={r.phone ?? ""} />
+      <ConfirmButton
+        message={Number(r.visits) > 0 ? `Remove ${r.name ?? r.phone} from the list? Their ${num(Number(r.visits))} old bill(s) stay; they come back if they buy again.` : `Delete ${r.name ?? r.phone}?`}
+        className="btn-ghost px-2 py-1.5 text-ink-2 hover:bg-red-50 hover:text-red-600" title="Remove customer"
+      >
+        <Trash2 className="h-4 w-4" />
+      </ConfirmButton>
+    </form>
+  );
   const total = rows.length ? Number(rows[0].total_count) : 0;
   const sort = sp.sort === "recent" ? "recent" : "spent";
   return (
@@ -67,6 +86,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 </div>
               </Link>
               {r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost shrink-0 px-2 py-1.5" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}
+              {del(r)}
             </li>
           ))}
         </ul>
@@ -85,7 +105,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 <td className="td tabular text-right font-medium">{money(r.spent)}</td>
                 <td className="td text-ink-2">{date(r.first)}</td>
                 <td className="td text-ink-2">{r.last ? date(r.last) : "—"}</td>
-                <td className="td">{r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2 py-1 text-xs" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}</td>
+                <td className="td"><div className="flex justify-end gap-1.5">{r.phone && <a href={waLink(r.phone, `Hello ${r.name ?? ""},`)} target="_blank" rel="noopener noreferrer" className="btn-ghost px-2 py-1.5" aria-label="WhatsApp" title="WhatsApp"><MessageCircle className="h-4 w-4" /></a>}{del(r)}</div></td>
               </tr>
             ))}
           </tbody>

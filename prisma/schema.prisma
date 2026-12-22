@@ -45,6 +45,8 @@ model Customer {
   phone     String?
   gstin     String?
   address   String?
+  /// Set when the owner removes this customer from the list. Old bills stay; a newer bill shows them again.
+  hiddenAt  DateTime?
   createdAt DateTime @default(now())
 }
 
