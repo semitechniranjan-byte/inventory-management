@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { getSettingsCached } from "@/lib/cache";
 
 // Lets phones open the website full-screen like an app ("Add to Home screen").
-export default function manifest(): MetadataRoute.Manifest {
-  const name = process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot";
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const name = (await getSettingsCached()).shopName;
   return {
     name,
-    short_name: name.length > 12 ? "StockPilot" : name,
+    short_name: name.length > 12 ? name.split(/\s+/)[0].slice(0, 12) : name,
     description: "Billing, stock and dues for your shop",
     start_url: "/",
     display: "standalone",

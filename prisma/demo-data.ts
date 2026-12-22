@@ -95,7 +95,7 @@ export async function seedDemo(prisma: PrismaClient, log: (m: string) => void = 
   log("Creating settings, users & suppliers...");
   const settings: Record<string, string> = {
     demoVersion: DEMO_VERSION,
-    shopName: process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot Building & Furniture",
+    shopName: process.env.NEXT_PUBLIC_SHOP_NAME || "SS Enterprises",
     address: "12, MG Road, Bengaluru, Karnataka 560001",
     phone: "+91 98765 43210",
     email: "store@example.com",

@@ -18,7 +18,7 @@ export async function getSettings(): Promise<Settings> {
   const out = {} as Settings;
   for (const f of SETTING_FIELDS) out[f.key] = map[f.key] ?? "";
   out.logo = map.logo ?? "";
-  if (!out.shopName) out.shopName = process.env.NEXT_PUBLIC_SHOP_NAME || "StockPilot";
+  if (!out.shopName) out.shopName = process.env.NEXT_PUBLIC_SHOP_NAME || "SS Enterprises";
   if (!out.invoiceFooter) out.invoiceFooter = "Thank you for your purchase!";
   return out;
 }
