@@ -1,5 +1,5 @@
 import { CheckCircle2, Download, ShieldAlert } from "lucide-react";
-import { ClearTransactionsForm, ZeroStockForm } from "@/components/ResetDataForms";
+import { ClearTransactionsForm, DeleteProductsForm, ZeroStockForm } from "@/components/ResetDataForms";
 import Notice from "@/components/Notice";
 import SettingsForm from "@/components/SettingsForm";
 import { PageHeader } from "@/components/ui";
@@ -75,6 +75,15 @@ export default async function SettingsPage() {
                 Products are not deleted. Then enter your real stock with Stock In.
               </p>
               <ZeroStockForm />
+            </div>
+
+            <div className="border-t border-black/5 pt-5">
+              <h3 className="text-sm font-semibold">Optional · Delete all products</h3>
+              <p className="mb-3 text-xs text-ink-2">
+                Only if the products themselves are sample items. Deletes all {num(master.products)} products, so Total products becomes 0.
+                Categories, brands, suppliers, customers, logins and settings stay. Works only after step 2, when there are no bills.
+              </p>
+              {master.products > 0 ? <DeleteProductsForm count={master.products} /> : <Notice tone="success">No products – add your real products from Products → Add product.</Notice>}
             </div>
           </div>
         </section>

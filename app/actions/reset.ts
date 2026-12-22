@@ -57,3 +57,21 @@ export async function zeroStock(_: ResetState, form: FormData): Promise<ResetSta
   refreshData();
   return { ok: "Done. Every product now shows 0 in stock and supplier opening balances are 0. Add your real stock from Stock In or the product page." };
 }
+
+/**
+ * Separate, explicit step: delete every product (categories, brands, suppliers, customers,
+ * logins and settings stay). Only allowed once there are no bills, so no history is broken.
+ */
+export async function deleteAllProducts(_: ResetState, form: FormData): Promise<ResetState> {
+  const session = await requireAdmin();
+  if (form.get("confirm") !== "DELETE") return { error: "Type DELETE in capital letters to confirm." };
+  if ((await prisma.saleItem.count()) > 0) return { error: "There are still bills that use these products. Clear all transactions (step 2) first." };
+  await prisma.$transaction(async (tx) => {
+    // Stock-in, purchase-order and quotation lines of products go with them.
+    await tx.$executeRawUnsafe('TRUNCATE "QuotationItem", "Quotation", "StockEntry", "PurchaseOrderItem", "PurchaseOrder" RESTART IDENTITY');
+    await tx.product.deleteMany({});
+  });
+  await markLive(session.name);
+  refreshData();
+  return { ok: "Done. All products are deleted – add your real products from Products → Add product." };
+}
