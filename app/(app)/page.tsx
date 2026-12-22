@@ -9,7 +9,7 @@ import { supplierBalances } from "@/lib/supplier-dues";
 import { PERIOD_LABEL, salesByCategory, salesKpis, salesSeries, topProducts, type Period } from "@/lib/reports";
 import { compact, date, money, num } from "@/lib/format";
 
-const PERIODS: Period[] = ["day", "month", "year"];
+const PERIODS: Period[] = ["day", "week", "month", "year"];
 const TZ = process.env.APP_TIMEZONE || "Asia/Kolkata";
 const CAT_COLORS = ["#2563eb", "#14b8a6", "#f59e0b", "#8b5cf6", "#64748b", "#ec4899"];
 
@@ -77,7 +77,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const periodRevenue = series.reduce((a, p) => a + p.revenue, 0);
   const periodProfit = series.reduce((a, p) => a + p.profit, 0);
   const catTotal = byCat.reduce((a, c) => a + c.revenue, 0);
-  const tabs = PERIODS.map((p) => ({ key: p, label: p === "day" ? "Daily" : p === "month" ? "Monthly" : "Yearly", href: `/?period=${p}` }));
+  const tabs = PERIODS.map((p) => ({ key: p, label: p === "day" ? "Daily" : p === "week" ? "Weekly" : p === "month" ? "Monthly" : "Yearly", href: `/?period=${p}` }));
   const firstName = (session?.name ?? "").split(" ")[0];
   const today = new Date().toLocaleDateString("en-IN", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 

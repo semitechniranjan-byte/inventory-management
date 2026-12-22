@@ -5,8 +5,8 @@ import { PERIOD_LABEL, salesByCategory, salesSeries, topProducts, type Period } 
 import { money, num } from "@/lib/format";
 import Pagination, { pageNumber, PER_PAGE } from "@/components/Pagination";
 
-const PERIODS: Period[] = ["day", "month", "year"];
-const NAME: Record<Period, string> = { day: "Daily", month: "Monthly", year: "Yearly" };
+const PERIODS: Period[] = ["day", "week", "month", "year"];
+const NAME: Record<Period, string> = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
 
 export default async function Reports({ searchParams }: { searchParams: Promise<{ period?: string; page?: string }> }) {
   const sp = await searchParams;

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
-export type Period = "day" | "month" | "year";
+export type Period = "day" | "week" | "month" | "year";
 
 export function tz() {
   const t = process.env.APP_TIMEZONE || "Asia/Kolkata";
@@ -16,6 +16,7 @@ export type SeriesPoint = { key: string; label: string; revenue: number; profit:
 
 const RANGE: Record<Period, { count: number; interval: string }> = {
   day: { count: 30, interval: "29 days" },
+  week: { count: 12, interval: "11 weeks" },
   month: { count: 12, interval: "11 months" },
   year: { count: 5, interval: "4 years" },
 };
@@ -43,7 +44,7 @@ export async function salesSeries(period: Period): Promise<SeriesPoint[]> {
 
   const keyOf = (d: Date) => {
     const iso = d.toISOString();
-    return period === "day" ? iso.slice(0, 10) : period === "month" ? iso.slice(0, 7) : iso.slice(0, 4);
+    return period === "day" || period === "week" ? iso.slice(0, 10) : period === "month" ? iso.slice(0, 7) : iso.slice(0, 4);
   };
   const map = new Map(rows.map((r) => [keyOf(new Date(r.bucket)), r]));
 
@@ -57,12 +58,14 @@ export async function salesSeries(period: Period): Promise<SeriesPoint[]> {
   for (let k = count - 1; k >= 0; k--) {
     let dt: Date;
     if (period === "day") dt = new Date(Date.UTC(y, m - 1, d - k));
+    // weeks start on Monday (same as Postgres date_trunc('week'))
+    else if (period === "week") dt = new Date(Date.UTC(y, m - 1, d - ((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7) - 7 * k));
     else if (period === "month") dt = new Date(Date.UTC(y, m - 1 - k, 1));
     else dt = new Date(Date.UTC(y - k, 0, 1));
     const key = keyOf(dt);
     const r = map.get(key);
     const label =
-      period === "day"
+      period === "day" || period === "week"
         ? dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" })
         : period === "month"
           ? dt.toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" })
@@ -81,10 +84,10 @@ export async function salesSeries(period: Period): Promise<SeriesPoint[]> {
 
 export type Kpi = { revenue: number; profit: number; orders: number; units: number };
 
-/** Totals for today, this month and this year (shop local time). */
+/** Totals for today, this week, this month and this year (shop local time). */
 export async function salesKpis(): Promise<Record<Period, Kpi>> {
   const result = {} as Record<Period, Kpi>;
-  await Promise.all((["day", "month", "year"] as Period[]).map(async (p) => {
+  await Promise.all((["day", "week", "month", "year"] as Period[]).map(async (p) => {
     const unit = Prisma.raw(`'${p}'`);
     const [r] = await prisma.$queryRaw<
       { revenue: Prisma.Decimal | null; profit: Prisma.Decimal | null; orders: bigint; units: bigint | null }[]
@@ -135,6 +138,7 @@ export async function topProducts(period: Period, limit = 8) {
 
 export const PERIOD_LABEL: Record<Period, { now: string; series: string }> = {
   day: { now: "Today", series: "Last 30 days" },
+  week: { now: "This week", series: "Last 12 weeks (week starting Monday)" },
   month: { now: "This month", series: "Last 12 months" },
   year: { now: "This year", series: "Last 5 years" },
 };
