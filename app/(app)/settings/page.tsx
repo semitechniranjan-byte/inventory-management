@@ -1,5 +1,5 @@
 import { CheckCircle2, Download, ShieldAlert } from "lucide-react";
-import { ClearTransactionsForm, DeleteProductsForm, ZeroStockForm } from "@/components/ResetDataForms";
+import { ClearTransactionsForm, DeleteCustomersForm, DeleteProductsForm, ZeroStockForm } from "@/components/ResetDataForms";
 import Notice from "@/components/Notice";
 import SettingsForm from "@/components/SettingsForm";
 import { PageHeader } from "@/components/ui";
@@ -84,6 +84,14 @@ export default async function SettingsPage() {
                 Categories, brands, suppliers, customers, logins and settings stay. Works only after step 2, when there are no bills.
               </p>
               {master.products > 0 ? <DeleteProductsForm count={master.products} /> : <Notice tone="success">No products – add your real products from Products → Add product.</Notice>}
+            </div>
+
+            <div className="border-t border-black/5 pt-5">
+              <h3 className="text-sm font-semibold">Optional · Delete saved customers</h3>
+              <p className="mb-3 text-xs text-ink-2">
+                Deletes the {num(master.customers)} saved customer{master.customers === 1 ? "" : "s"} (e.g. sample names kept by step 2). Customers on bills that still exist keep showing on the Customers page.
+              </p>
+              {master.customers > 0 ? <DeleteCustomersForm count={master.customers} /> : <Notice tone="success">No saved customers.</Notice>}
             </div>
           </div>
         </section>

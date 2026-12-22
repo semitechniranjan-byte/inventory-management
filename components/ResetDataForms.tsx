@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
-import { clearTransactions, deleteAllProducts, zeroStock, type ResetState } from "@/app/actions/reset";
+import { clearTransactions, deleteAllProducts, deleteSavedCustomers, zeroStock, type ResetState } from "@/app/actions/reset";
 import Notice from "@/components/Notice";
 
 function useResetAction(fn: (p: ResetState, fd: FormData) => Promise<ResetState>) {
@@ -74,6 +74,27 @@ export function DeleteProductsForm({ count }: { count: number }) {
           onClick={(e) => { if (!confirm(`Delete all ${count} products? This cannot be undone.`)) e.preventDefault(); }}
         >
           {pending ? "Deleting…" : "Delete all products"}
+        </button>
+      </div>
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
+    </form>
+  );
+}
+
+export function DeleteCustomersForm({ count }: { count: number }) {
+  const [state, action, pending] = useResetAction(deleteSavedCustomers);
+  const [word, setWord] = useState("");
+  return (
+    <form action={action} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <input name="confirm" value={word} onChange={(e) => setWord(e.target.value)} placeholder="Type DELETE" className="input max-w-44" autoComplete="off" aria-label="Type DELETE to delete customers" />
+        <button
+          className="btn-danger"
+          disabled={pending || word !== "DELETE" || count === 0}
+          onClick={(e) => { if (!confirm(`Delete all ${count} saved customers? This cannot be undone.`)) e.preventDefault(); }}
+        >
+          {pending ? "Deleting…" : "Delete all saved customers"}
         </button>
       </div>
       {state?.error && <Notice tone="error">{state.error}</Notice>}

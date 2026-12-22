@@ -75,3 +75,13 @@ export async function deleteAllProducts(_: ResetState, form: FormData): Promise<
   refreshData();
   return { ok: "Done. All products are deleted – add your real products from Products → Add product." };
 }
+
+/** Separate, explicit step: delete the saved customer list. Customers on existing bills still show. */
+export async function deleteSavedCustomers(_: ResetState, form: FormData): Promise<ResetState> {
+  const session = await requireAdmin();
+  if (form.get("confirm") !== "DELETE") return { error: "Type DELETE in capital letters to confirm." };
+  const { count } = await prisma.customer.deleteMany({});
+  await markLive(session.name);
+  refreshData();
+  return { ok: `Done. ${count} saved customer${count === 1 ? "" : "s"} deleted.` };
+}
